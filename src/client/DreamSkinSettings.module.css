@@ -356,18 +356,6 @@
   display: block;
 }
 
-/* Current-wallpaper preview band at the top of the WE picker modal.
-   Bounded height keeps a large wallpaper from blowing the modal out;
-   the grid below stays the primary picker. */
-.modalPreview {
-  height: 180px;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-1);
-  margin-bottom: 12px;
-}
-
 .wePreviewPlaceholder {
   width: 100%;
   height: 100%;

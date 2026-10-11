@@ -2,3 +2,11 @@ node_modules/
 *.log
 .DS_Store
 *.tsbuildinfo
+
+# lib 构建噪声：这些是 tsc/tsdown 的中间产物，构建会重新生成，不入库。
+# 发布真正需要的是 package.json#files 声明的那几个：
+#   lib/index.js  lib/invariant.js  lib/client.js  lib/types/**/*.d.ts
+lib/client.js.map
+lib/types/**/*.js
+lib/types/**/*.js.map
+lib/types/**/*.d.ts.map
