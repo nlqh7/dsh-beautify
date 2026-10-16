@@ -499,6 +499,63 @@ function removeLayer(el) {
   el.remove();
 }
 
+/** Ease an outgoing layer to opacity 0, then release it (switch / close).
+ * `removeLayer` alone is a hard cut; keeping the pixels on screen while it
+ * fades lets the incoming wallpaper — or the restored page background —
+ * cross-fade underneath instead of appearing in one frame. The element keeps
+ * painting during the fade, so the video is paused (frame frozen) but its `src`
+ * is left alone: dropping it now would blank the box and the fade would run
+ * over nothing. `id` is released immediately so LAYER_ID resolves to the
+ * incoming layer for the tone probe and for later syncs. */
+function fadeOutLayer(el) {
+  if (!el || el.dataset.weLeaving === "1") return;
+  el.dataset.weLeaving = "1";
+  const v = el.querySelector("video");
+  if (v) { try { v.pause(); } catch { /* already gone */ } }
+  el.removeAttribute("id");
+  el.classList.remove("is-visible");
+  el.classList.add("is-leaving");
+  let killed = false;
+  const kill = () => { if (!killed) { killed = true; removeLayer(el); } };
+  el.addEventListener("transitionend", (e) => { if (e.propertyName === "opacity") kill(); }, { once: true });
+  // Fallback: a hidden document, a `prefers-reduced-motion` override that drops
+  // the transition, or a detached node never fires transitionend.
+  if (typeof window !== "undefined") window.setTimeout(kill, FADE_OUT_MS + 200);
+}
+
+/** Reveal the incoming layer the moment its media is actually painted, so the
+ * ease-in never ramps up over an empty box.
+ *
+ * A video is gated on `readyState >= 2` — a cheap, exact "a frame exists"
+ * signal — and a fade over an un-decoded video box is a visible blank.
+ * An <iframe> is NOT gated: waiting for its document would mean holding the
+ * page dimmed with nothing behind it (the scrim ramps from creation) for as
+ * long as a slow page takes. The 480ms opacity ramp already masks its first
+ * paint, so revealing at once is both smoother and more responsive. */
+function revealWhenReady(node) {
+  const video = node.querySelector("video");
+  let shown = false;
+  const show = () => {
+    if (shown) return;
+    shown = true;
+    // Force a style flush first: if the class lands in the same frame the node
+    // was inserted, the browser sees no change of computed opacity and skips
+    // the transition (the layer would pop in instead of fading).
+    void node.offsetWidth;
+    node.classList.add("is-visible");
+    const scrim = document.getElementById(SCRIM_ID);
+    // Re-enabling a wallpaper mid-fade-out leaves the scrim on `.is-leaving`;
+    // drop it so the class tie (equal specificity) cannot hold it at opacity 0.
+    if (scrim) { scrim.classList.remove("is-leaving"); scrim.classList.add("is-visible"); }
+  };
+  if (video === null) { show(); return; }      // iframe, or nothing to wait for
+  if (video.readyState >= 2) { show(); return; }
+  const paint = () => { if (video.readyState >= 2) show(); };
+  video.addEventListener("loadeddata", paint, { once: true });
+  video.addEventListener("canplay", paint, { once: true });
+  if (typeof window !== "undefined") window.setTimeout(show, REVEAL_GRACE_VIDEO);
+}
+
 // ── Adaptive text contrast: how dark is the active wallpaper? ───────────────
 // The light-scheme ramp assumes every wallpaper is BRIGHT: over a bright media
 // the translucent white glass panels resolve light, so near-black labels read.
@@ -531,6 +588,21 @@ const TONE_PROBE_TIMEOUT = 4000;
 // black, and judging it on the first second alone gets either one backwards.
 const TONE_SAMPLE_DELAYS = [1000, 2000, 3000, 4000];
 const TONE_MAX_FRAMES = 3;
+// ── Lifecycle easing ────────────────────────────────────────────────────────
+// Mount / switch / close used to be a hard cut: the layer, the scrim and the
+// maid-theme suspension all flipped inside a single frame, so a wallpaper
+// "popped" in and the stock page "popped" back. These durations drive the
+// opacity ramps in the CSS block further down. The JS keeps `ACTIVE_ATTR`
+// (body transparent + #root lift) and the suspended maid theme in place until
+// the outgoing layer has finished fading — restoring them on the first frame
+// would paint the stock background OVER the fade and hide it again.
+const FADE_IN_MS = 480;
+const FADE_OUT_MS = 380;
+// Reveal is gated on a video frame actually existing (`readyState`), else the
+// ramp would ease up over an empty — i.e. page-background — box; the grace is
+// the fallback so a broken/slow URL still ends up on screen. An <iframe> is
+// revealed at once instead; see revealWhenReady() for why.
+const REVEAL_GRACE_VIDEO = 250;
 const TONE_EDGE = 32; // readback canvas long edge, px
 const posterPixels = new Map(); // poster URL -> sampled RGBA (scrim-independent)
 // Painted `background-image` URL -> sampled RGBA. Bounded by how many distinct
@@ -825,13 +897,45 @@ async function refreshMediaTone() {
   judgeTone();
 }
 
+// ── Deferred WE-mode teardown ───────────────────────────────────────────────
+// Closing used to restore the stock page in the same frame the layer was
+// removed: the fade-out (if any) would have been painted over, and the UI
+// snapped. The layer, the scrim and the maid-theme suspension now come down
+// together only once the outgoing wallpaper has finished fading.
+let closeTimer = null;
+
+function cancelPendingClose() {
+  if (closeTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(closeTimer);
+    closeTimer = null;
+  }
+}
+
+function scheduleClose() {
+  if (closeTimer !== null || typeof window === "undefined") return;
+  closeTimer = window.setTimeout(() => {
+    closeTimer = null;
+    if (selection.url) return; // re-enabled mid-fade: keep WE mode up
+    const scrim = document.getElementById(SCRIM_ID);
+    if (scrim) scrim.remove();
+    document.body.removeAttribute(ACTIVE_ATTR);
+    restoreMaidTheme();
+    resetTone();
+  }, FADE_OUT_MS + 60);
+}
+
 function syncLayers() {
   // 1. Wallpaper element.
   const existing = document.getElementById(LAYER_ID);
   if (selection.url) {
+    cancelPendingClose();
     const wantKey = selection.type + "\u0000" + selection.url;
     const gotKey = existing && existing.dataset.weKey;
-    if (existing && gotKey !== wantKey) removeLayer(existing);
+    // Switch: cross-fade the old wallpaper out while the new one eases in.
+    // fadeOutLayer releases LAYER_ID at once, so the lookup below misses and a
+    // fresh node is created (and lands after the outgoing one in the DOM, i.e.
+    // on top of it — both are fixed at z-index 0).
+    if (existing && gotKey !== wantKey) fadeOutLayer(existing);
     let node = document.getElementById(LAYER_ID);
     if (!node) {
       node = document.createElement("div");
@@ -840,6 +944,7 @@ function syncLayers() {
       node.dataset.weKey = wantKey;
       node.appendChild(buildMedia(selection));
       document.body.appendChild(node);
+      revealWhenReady(node);
     }
     const video = node.querySelector("video");
     if (video) {
@@ -853,25 +958,38 @@ function syncLayers() {
     // where the media never reports readiness.
     scheduleToneSamples(0);
   } else if (existing) {
-    removeLayer(existing);
+    fadeOutLayer(existing);
     resetTone();
   }
 
   // 2. Scrim element (always present while a wallpaper is active).
   const scrim = document.getElementById(SCRIM_ID);
   if (selection.url) {
-    if (!scrim) {
-      const s = document.createElement("div");
-      s.id = SCRIM_ID;
-      s.className = "we-scrim";
-      document.body.appendChild(s);
+    // Use the element appended HERE on the first pass: `scrim` above is the
+    // pre-create lookup and is still null then (reading `.classList` off it
+    // threw, which aborted the rest of this sync — ACTIVE_ATTR never got set).
+    let scrimEl = scrim;
+    if (!scrimEl) {
+      scrimEl = document.createElement("div");
+      scrimEl.id = SCRIM_ID;
+      scrimEl.className = "we-scrim";
+      document.body.appendChild(scrimEl);
     }
+    // Covers the case where the layer was already revealed before the scrim
+    // existed in this pass; otherwise revealWhenReady adds the class itself.
+    const live = document.getElementById(LAYER_ID);
+    // A re-enable during a close fade leaves `.is-leaving` on a reused scrim.
+    scrimEl.classList.remove("is-leaving");
+    if (live && live.classList.contains("is-visible")) scrimEl.classList.add("is-visible");
     document.body.setAttribute(ACTIVE_ATTR, "on");
     suspendMaidTheme();
   } else {
-    if (scrim) scrim.remove();
-    document.body.removeAttribute(ACTIVE_ATTR);
-    restoreMaidTheme();
+    // Tearing down here (removing the scrim, dropping ACTIVE_ATTR, restoring the
+    // maid theme) would paint the stock background over the fade-out, so it is
+    // deferred to scheduleClose() instead. The scrim's base opacity is 1, so it
+    // needs an explicit leaving class to fade rather than just lose `is-visible`.
+    if (scrim) { scrim.classList.remove("is-visible"); scrim.classList.add("is-leaving"); }
+    if (scrim || document.body.hasAttribute(ACTIVE_ATTR)) scheduleClose();
   }
 }
 
@@ -1078,7 +1196,23 @@ const CSS = `
      black/transparent. The app UI is lifted above it via
      body[data-we-wallpaper] #root { z-index:2 } below, and the scrim sits
      between the two (z-index:1). */
-  .we-layer { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  /* The wallpaper layer is eased in (JS reveals it once a frame exists, via
+     .is-visible) and eased out on switch/close (.is-leaving), so a wallpaper
+     never appears or vanishes in a single frame. Adding opacity was safe: the
+     element already is a stacking context (position:fixed + z-index), so
+     nothing about the paint order below changes. */
+  .we-layer {
+    position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--we-fade-in, 480ms) ease-out;
+    will-change: opacity;
+  }
+  .we-layer.is-visible { opacity: 1; }
+  .we-layer.is-leaving {
+    animation: none;
+    opacity: 0;
+    transition: opacity var(--we-fade-out, 380ms) ease-in;
+  }
   /* Blurring via CSS filter darkens/thins the edges, so the layer is scaled up
      (--we-wallpaper-scale tracks blur) to hide the transparent fringe the blur
      would otherwise reveal at the viewport edges. */
@@ -1093,11 +1227,37 @@ const CSS = `
   /* Scrim: sits ABOVE the wallpaper (z-index 1 > 0) and BELOW the app UI
      (#root z-index 2). Explicit z-index so it never depends on DOM insertion
      order — the wallpaper element is re-appended on wallpaper switch and
-     could otherwise slide above the scrim. */
+     could otherwise slide above the scrim.
+     It also carries the mount easing: an entry ANIMATION (not a transition)
+     because it is created and shown in the same pass, and the animation plays
+     itself — no class has to be applied for it to end up fully opaque, so a
+     missed class can never leave the scrim invisible. Its base opacity stays
+     the default 1, which is also what prefers-reduced-motion falls back to.
+     The leaving class cancels the animation explicitly: a running animation
+     outranks a normal declaration, so without animation:none the fade-out
+     would be ignored whenever a close lands inside the entry window. */
   .we-scrim {
     position: fixed; inset: 0; z-index: 1;
     pointer-events: none;
     background: var(--we-scrim-color, rgba(0, 0, 0, 0.25));
+    animation: we-fade var(--we-fade-in, 480ms) ease-out;
+  }
+  .we-scrim.is-visible { opacity: 1; }
+  .we-scrim.is-leaving {
+    animation: none;
+    opacity: 0;
+    transition: opacity var(--we-fade-out, 380ms) ease-in;
+  }
+  @keyframes we-fade { from { opacity: 0 } to { opacity: 1 } }
+
+  /* Respect the OS "reduce motion" setting: the layer still appears/disappears,
+     just instantly, and the deferred teardown in JS still runs (it is timed,
+     not transition-driven). */
+  @media (prefers-reduced-motion: reduce) {
+    .we-layer, .we-scrim {
+      transition: none;
+      animation: none;
+    }
   }
 
   /* Lift the entire app frame above the wallpaper+scrim stack while a
@@ -1139,6 +1299,12 @@ const CSS = `
   body[data-we-wallpaper] {
     --dsw-alias-bg-base: transparent;
     --dsw-specific-sidebar-fill: transparent;
+    /* Lifecycle easing hooks (read by .we-layer / .we-scrim above). Kept as
+       variables so the ramps can be retuned from one place; the durations here
+       mirror FADE_IN_MS / FADE_OUT_MS, which the JS uses to time the deferred
+       teardown and the post-fade element removal. */
+    --we-fade-in: 480ms;
+    --we-fade-out: 380ms;
     /* Border emphasis: neutral gray so it reads on both light and dark themes;
        alpha is driven by the "边框" slider through --we-border-alpha. */
     --dsw-alias-border-l1: rgba(180, 180, 180, var(--we-border-alpha, 0.35));
@@ -1342,6 +1508,27 @@ if (typeof document !== "undefined" &&
   document.head.appendChild(tag);
 }
 
+// ── Idle cost while the tab is hidden ───────────────────────────────────────
+// A looping wallpaper video keeps decoding behind a hidden tab, which steals
+// CPU (and battery) from whatever the user switched to. Pause it on hide and
+// resume on show, but only if the user left it playing — the paused frame stays
+// on screen, so returning to the tab shows the same wallpaper, never a flash.
+let visBound = false;
+function bindVisibility() {
+  if (visBound || typeof document === "undefined") return;
+  visBound = true;
+  document.addEventListener("visibilitychange", () => {
+    const node = document.getElementById(LAYER_ID);
+    const v = node && node.querySelector("video");
+    if (!v) return;
+    if (document.hidden) {
+      try { v.pause(); } catch { /* already gone */ }
+    } else if (selection.playing) {
+      try { v.play().catch(() => {}); } catch { /* blocked: stays paused */ }
+    }
+  });
+}
+
 // ── Beautify integration ────────────────────────────────────────────────────
 export function initWallpaperLayer(ctx) {
   if (ctx.effect) {
@@ -1351,6 +1538,7 @@ export function initWallpaperLayer(ctx) {
       syncLayers();
       applyEffects();
       applyGlass(); // 初始化玻璃参数与规则，滑块默认值一加载即生效
+      bindVisibility(); // 隐藏标签页时暂停壁纸视频（看得见的只有可见帧）
       // 「先关了」玻璃：上次滑块默认 blur=24，开机就给整片白雾；本次默认 0，
       // 一次性把残留的高 blur 值强制归零并打标记，避免覆盖用户主动调过的偏好。
       try {
@@ -1371,8 +1559,12 @@ export function initWallpaperLayer(ctx) {
         unsub();
         unsubEffects();
         clearRotationTimer();
-        const node = document.getElementById(LAYER_ID);
-        if (node) removeLayer(node);
+        cancelPendingClose();
+        // Sweep rather than look up by id: during a cross-fade a leaving layer
+        // has already released LAYER_ID and would otherwise be left behind
+        // (it would still self-remove on its timer, but not before the plugin
+        // is gone).
+        document.querySelectorAll(".we-layer").forEach((el) => removeLayer(el));
         const scrim = document.getElementById(SCRIM_ID);
         if (scrim) scrim.remove();
         clearEffects();

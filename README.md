@@ -2,7 +2,7 @@
 
 > DSH 社区插件 · 一站式美化包：鲸鱼光标 / 子代理小鲸鱼 / 29 套主题 / 自定义皮肤 / 声音与设置
 
-[![npm version](https://img.shields.io/badge/version-0.5.3-blue)](#) [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.1.6--alpha.2-blueviolet)](#) [![bundle](https://img.shields.io/badge/bundle-4.6MB-success)](#) [![license](https://img.shields.io/badge/license-CC--BY--NC--SA--4.0-orange)](#license)
+[![npm version](https://img.shields.io/badge/version-0.5.4-blue)](#) [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.1.6--alpha.2-blueviolet)](#) [![bundle](https://img.shields.io/badge/bundle-4.6MB-success)](#) [![license](https://img.shields.io/badge/license-CC--BY--NC--SA--4.0-orange)](#license)
 
 每个子代理都是一只**独立、完整、可互动**的小鲸鱼，默认贴主鲸鱼底边**排成一行**（自侧栏右缘起向右，不钻侧栏）；主鲸鱼本身可拖动、点击回弹、换皮；29 套主题、10 态光标，所有声音可独立控制。
 
@@ -27,7 +27,7 @@ alpha.2 与更早的 `0.1.0-rc.8` **客户端插件契约不同，同一份构�
 | `ClientContext` | `dsh-client-runtime/client` | `@deepseek-ai/cordis` |
 | renderer 类型合并 | 来自 ui-slots | `@deepseek-ai/dsh-client-ui-renderer/client` |
 
-**版本号与 tag 谱系**：alpha.2 谱系的 tag 带 `-alpha2` 后缀（如 `v0.5.3-alpha2`）；`git tag -l` 里**不带后缀**的 `v0.4.0`–`v0.7.0` 全部指向 alpha.2 迁移**之前**的旧谱系提交 —— 按 tag 拉代码前先确认后缀。详见 [CHANGELOG](CHANGELOG.md)。
+**版本号与 tag 谱系**：alpha.2 谱系的 tag 带 `-alpha2` 后缀（如 `v0.5.4-alpha2`）；`git tag -l` 里**不带后缀**的 `v0.4.0`–`v0.7.0` 全部指向 alpha.2 迁移**之前**的旧谱系提交 —— 按 tag 拉代码前先确认后缀。详见 [CHANGELOG](CHANGELOG.md)。
 
 ---
 
@@ -62,6 +62,7 @@ alpha.2 与更早的 `0.1.0-rc.8` **客户端插件契约不同，同一份构�
 
 **WE 桥接**：装本机 WE 后，用各自电脑的 WE 壁纸，**不占包体积**。扫描本机 WE 壁纸（**web HTML/JS 动画** + **视频**），设置 → 外观 → 壁纸引擎一键切换、随时刷新。
 壁纸模式下**自动挂起当前主题**（色板与装饰一并隐藏），界面回归 dsh 默认观感、壁纸全屏干净显示；关闭壁纸后主题**完整还原**。配暗化 / 模糊 / 边框 / 玻璃 4 个滑块微调。
+切换是**缓动**的：挂载淡入、换壁纸时新旧交叉淡出淡入、关闭时淡出后再卸下主题 —— 不会有"啪一下"的突变；`prefers-reduced-motion` 下自动改为瞬时切换。切到别的标签页时壁纸视频自动暂停。
 
 ![WE 壁纸生效：壁纸穿透主题背景显示](docs/screenshots/05-we-wallpaper.png)
 
