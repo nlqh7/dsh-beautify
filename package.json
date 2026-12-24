@@ -1,7 +1,7 @@
 {
   "name": "@nlqh/dsh-beautify",
   "description": "Dream Skin themes + whale cursor + whale-girl companion + ASCII Sharks + pure-CSS liquid glass + balance whale pet for DeepSeek Harness",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "publishConfig": {
     "access": "public"
   },

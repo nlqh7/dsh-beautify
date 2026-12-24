@@ -11,6 +11,12 @@
 
 ## alpha.2 谱系
 
+### 0.6.1
+
+**液态玻璃阅读体验优化**（独立 tag：`v0.6.1-dsh0.2.1`）
+
+- 新增纯 CSS **文字区域悬停对比度渐变背板**：液态玻璃开启时，鼠标悬停或键盘聚焦对话正文（`assistant-step`、`turn-tail`、`turn-process`、`turn-trigger`、`context`）后方会柔和浮现适配浅色/深色主题的径向渐变毛玻璃背板，并联动点亮紧邻下方的 `turn-tail` 操作与时间栏；零 JS 监听、零布局偏移，支持 `prefers-reduced-motion` 与 `prefers-reduced-transparency`。
+
 ### 0.6.0
 
 **适配 DSH `0.2.1-rc.3` 同步发布**（独立 tag：`v0.6.0-dsh0.2.1`，避开早期 rc.8 谱系的 `v0.6.0`）

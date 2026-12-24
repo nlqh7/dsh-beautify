@@ -6,7 +6,7 @@
 
 **ASCII Sharks** 动态默认海洋 · 纯 CSS **液态玻璃** · **30** 套内置主题 · **3 × 10 态**光标包 · **鲸鱼娘**与**余额小鲸鱼** · Wallpaper Engine 桥接
 
-[![Version](https://img.shields.io/badge/version-0.6.0-2563eb?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.6.1-2563eb?style=flat-square)](CHANGELOG.md)
 [![DSH](https://img.shields.io/badge/dsh-%E2%89%A50.2.1--rc.3-0f172a?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Themes](https://img.shields.io/badge/themes-30_%E5%A5%97%E9%A2%84%E8%AE%BE-0ea5e9?style=flat-square)](#30-套内置主题与深海女仆工坊)
 [![Cursors](https://img.shields.io/badge/cursors-3%C3%9710_%E6%80%81-6366f1?style=flat-square)](#三套-10-态内置光标)
@@ -72,6 +72,7 @@
 - 通过 `body[data-ds-dark-theme]` 自动适配浅色与深色模式；切换“跟随系统 / 浅色 / 深色”会保持液态玻璃开启。
 - 默认内置 `builtin-6` 水洼倒影壁纸，支持调节侧栏模糊、输入框模糊、表面不透明度、边缘高光与背景遮罩。
 - 弹窗遮罩保持不模糊；在 `prefers-reduced-transparency: reduce` 下自动回退为不透明表面；点击**恢复默认**即关闭液态玻璃并恢复此前主题。
+- 鼠标悬停或键盘聚焦对话文字区域时，后方自动浮现适配浅/深色的**对比度渐变背板**（联动点亮紧邻的 `turn-tail` 时间与操作栏，纯 CSS、零布局偏移）。
 
 ---
 
@@ -142,7 +143,7 @@
 2. 进入 **设置 → 外观** 即可切换主题、开启 **液态玻璃**、选择光标风格、配置 **Wallpaper Engine** 或切换鲸鱼伙伴。
 
 > **兼容性与谱系说明**
-> - 当前版本 **`0.6.0`**（tag：**`v0.6.0-dsh0.2.1`**）面向 **DSH `>=0.2.1-rc.3`**（`dsh.manifestVersion: 1`）。
+> - 当前版本 **`0.6.1`**（tag：**`v0.6.1-dsh0.2.1`**）面向 **DSH `>=0.2.1-rc.3`**（`dsh.manifestVersion: 1`）。
 > - 更早的 `0.5.4` / `alpha.2` 使用 `-alpha2` 后缀 tag（更早的 `rc.8` 谱系 `v0.4.0`–`v0.7.0` 详见 [CHANGELOG](CHANGELOG.md)）。
 > - 全部清单、补丁与构建产物**均无 UTF-8 BOM**，且**无 `prepare` 构建脚本**（不会触发 `allowBuilds` 阻断）。
 > - 注：`package.json` 沿用本仓库既有写法保留 `"workspace:^"`；若通过外部独立 `git+` 安装时遇到 `workspace:` 解析报错，请携带 `pnpm.log` 提 Issue。

@@ -6,7 +6,7 @@
 
 Animated **ASCII Sharks** default ocean · Pure-CSS **Liquid Glass** · **30** built-in themes · **3 × 10-state** cursor packs · **Whale-Girl** & **Balance Whale** · Wallpaper Engine bridge
 
-[![Version](https://img.shields.io/badge/version-0.6.0-2563eb?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.6.1-2563eb?style=flat-square)](CHANGELOG.md)
 [![DSH](https://img.shields.io/badge/dsh-%E2%89%A50.2.1--rc.3-0f172a?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Themes](https://img.shields.io/badge/themes-30_presets-0ea5e9?style=flat-square)](#30-built-in-themes--maid-atelier)
 [![Cursors](https://img.shields.io/badge/cursors-3%C3%9710_states-6366f1?style=flat-square)](#three-10-state-cursor-packs)
@@ -72,6 +72,7 @@ Lives right inside **Settings → Appearance**, directly under the Light / Dark 
 - Auto-adapts between light and dark via `body[data-ds-dark-theme]`; switching Light / Dark / System keeps Liquid Glass active.
 - Ships with the built-in `builtin-6` puddle-reflection backdrop plus sliders for sidebar blur, composer blur, surface opacity, hairline border, and scrim.
 - Keeps modal masks unblurred, falls back to opaque surfaces under `prefers-reduced-transparency: reduce`, and cleanly restores your prior theme on **Restore default**.
+- Fades in a soft light/dark **hover contrast veil** behind transcript text blocks and the adjacent `turn-tail` bar when hovered or focused (pure CSS, zero layout shift).
 
 ---
 
@@ -142,7 +143,7 @@ Toggle between the **Balance Whale** (`v0.4.2` integration with Aliyun balance b
 2. Open **Settings → Appearance** to switch themes, toggle **Liquid Glass**, choose cursor styles, configure **Wallpaper Engine**, or swap companions.
 
 > **Compatibility & lineage**
-> - Current release **`0.6.0`** (tag **`v0.6.0-dsh0.2.1`**) targets **DSH `>=0.2.1-rc.3`** (`dsh.manifestVersion: 1`).
+> - Current release **`0.6.1`** (tag **`v0.6.1-dsh0.2.1`**) targets **DSH `>=0.2.1-rc.3`** (`dsh.manifestVersion: 1`).
 > - Earlier `0.5.4` / `alpha.2` releases remain tagged with `-alpha2` (legacy `rc.8` tags `v0.4.0`–`v0.7.0` predate the contract migration — see [CHANGELOG](CHANGELOG.md)).
 > - All manifests, patches, and built bundles ship **without UTF-8 BOM** and with **no `prepare` script** (no `allowBuilds` prompt).
 > - Note: `package.json` still uses `"workspace:^"` matching the repo's DSH monorepo packaging convention; if an external `git+` installer fails while resolving `workspace:`, please open an issue with your `pnpm.log`.

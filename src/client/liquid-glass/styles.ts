@@ -15,6 +15,13 @@ html[data-dsh-liquid-glass] {
   --dsh-lg-specular: rgb(255 255 255 / var(--dsh-lg-rim, 0.65));
   --dsh-lg-shadow: 0 10px 30px rgb(15 23 42 / 10%);
   --dsh-lg-scrim-color: rgb(248 250 252 / calc(var(--dsh-lg-scrim, 0.46) * 1.25));
+  --dsh-lg-text-scrim: radial-gradient(
+    ellipse 88% 86% at 50% 50%,
+    rgb(255 255 255 / 92%) 0%,
+    rgb(248 250 252 / 80%) 66%,
+    rgb(248 250 252 / 0%) 100%
+  );
+  --dsh-lg-text-scrim-halo: rgb(248 250 252 / 34%);
   --dsh-lg-hero-shadow: 0 1px 12px rgb(255 255 255 / 72%);
   --dsh-lg-dialog-fill: rgb(255 255 255 / 92%);
   --dsh-lg-gradient:
@@ -31,6 +38,13 @@ html[data-dsh-liquid-glass]:has(> body[data-ds-dark-theme]) {
   --dsh-lg-specular: rgb(255 255 255 / var(--dsh-lg-rim, 0.22));
   --dsh-lg-shadow: 0 14px 36px rgb(0 0 0 / 34%);
   --dsh-lg-scrim-color: rgb(9 13 22 / var(--dsh-lg-scrim, 0.46));
+  --dsh-lg-text-scrim: radial-gradient(
+    ellipse 88% 86% at 50% 50%,
+    rgb(9 13 22 / 90%) 0%,
+    rgb(15 23 42 / 78%) 66%,
+    rgb(15 23 42 / 0%) 100%
+  );
+  --dsh-lg-text-scrim-halo: rgb(9 13 22 / 38%);
   --dsh-lg-hero-shadow: 0 2px 14px rgb(0 0 0 / 60%);
   --dsh-lg-dialog-fill: rgb(20 26 38 / 92%);
   --dsh-lg-gradient:
@@ -147,17 +161,81 @@ html[data-dsh-liquid-glass] [data-shell-overlay] {
   z-index: 1000;
 }
 
+/* Soft contrast gradient behind hovered transcript text blocks so ink stays legible
+   over busy wallpapers without wrapping the whole conversation in opaque boxes. */
+html[data-dsh-liquid-glass] :is(
+  [data-chat-flow-kind='assistant-step'],
+  [data-chat-flow-kind='turn-tail'],
+  [data-chat-flow-kind='turn-process'],
+  [data-chat-flow-kind='turn-trigger'],
+  [data-chat-flow-kind='context']
+):not(:empty):not(:has(> [data-slot='conversation.chat.node']:empty)) {
+  position: relative;
+  isolation: isolate;
+}
+
+html[data-dsh-liquid-glass] :is(
+  [data-chat-flow-kind='assistant-step'],
+  [data-chat-flow-kind='turn-tail'],
+  [data-chat-flow-kind='turn-process'],
+  [data-chat-flow-kind='turn-trigger'],
+  [data-chat-flow-kind='context']
+):not(:empty):not(:has(> [data-slot='conversation.chat.node']:empty))::before {
+  content: '';
+  position: absolute;
+  inset: -14px -24px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 26px;
+  opacity: 0;
+  background: var(--dsh-lg-text-scrim);
+  box-shadow: 0 0 28px 10px var(--dsh-lg-text-scrim-halo);
+  backdrop-filter: blur(8px) saturate(1.1);
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-dsh-liquid-glass] [data-chat-flow-kind='turn-tail']:not(:empty):not(:has(> [data-slot='conversation.chat.node']:empty))::before {
+  inset: -6px -18px;
+  border-radius: 16px;
+}
+
+html[data-dsh-liquid-glass] :is(
+  [data-chat-flow-kind='assistant-step'],
+  [data-chat-flow-kind='turn-tail'],
+  [data-chat-flow-kind='turn-process'],
+  [data-chat-flow-kind='turn-trigger'],
+  [data-chat-flow-kind='context']
+):not(:empty):not(:has(> [data-slot='conversation.chat.node']:empty)):is(:hover, :focus-within)::before,
+html[data-dsh-liquid-glass] [data-chat-flow-kind='assistant-step']:is(:hover, :focus-within) + [data-chat-flow-kind='turn-tail']:not(:empty):not(:has(> [data-slot='conversation.chat.node']:empty))::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-dsh-liquid-glass] :is(
+    [data-chat-flow-kind='assistant-step'],
+    [data-chat-flow-kind='turn-tail'],
+    [data-chat-flow-kind='turn-process'],
+    [data-chat-flow-kind='turn-trigger'],
+    [data-chat-flow-kind='context']
+  )::before {
+    transition: none;
+  }
+}
+
 @media (prefers-reduced-transparency: reduce) {
   html[data-dsh-liquid-glass] {
     --dsh-lg-surface: #f8fafc;
     --dsh-lg-lens: #ffffff;
     --dsh-lg-dialog-fill: #ffffff;
+    --dsh-lg-text-scrim: rgb(255 255 255 / 96%);
   }
 
   html[data-dsh-liquid-glass]:has(> body[data-ds-dark-theme]) {
     --dsh-lg-surface: #111827;
     --dsh-lg-lens: #182030;
     --dsh-lg-dialog-fill: #141a26;
+    --dsh-lg-text-scrim: rgb(17 24 39 / 96%);
   }
 
   html[data-dsh-liquid-glass] :is(
@@ -165,7 +243,12 @@ html[data-dsh-liquid-glass] [data-shell-overlay] {
     [data-dockkit-host='dock'] > [class*='tabHost'],
     [data-dockkit-empty],
     [data-composer-card],
-    [role='dialog'][aria-modal='true']
+    [role='dialog'][aria-modal='true'],
+    [data-chat-flow-kind='assistant-step']::before,
+    [data-chat-flow-kind='turn-tail']::before,
+    [data-chat-flow-kind='turn-process']::before,
+    [data-chat-flow-kind='turn-trigger']::before,
+    [data-chat-flow-kind='context']::before
   ) {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
