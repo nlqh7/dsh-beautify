@@ -1,5 +1,6 @@
 import type { OrnamentId } from './ornament-art.generated.ts'
 
+/** Host elements and layout conditions that determine ornament placement. */
 export interface OrnamentState {
   wide: boolean
   selectedNav: boolean
@@ -9,6 +10,11 @@ export interface OrnamentState {
   mascot: boolean
 }
 
+/**
+ * Selects non-conflicting ornaments for the current host layout.
+ * @param state Available targets and layout conditions.
+ * @returns Ornaments to display.
+ */
 export function chooseOrnaments(state: OrnamentState): OrnamentId[] {
   const selected: OrnamentId[] = ['whaleTail']
 

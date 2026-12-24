@@ -5,6 +5,7 @@
 
 import { BUILTIN_WALLPAPERS } from './builtin-wallpapers.ts'
 
+/** A built-in or uploaded wallpaper and its playable media. */
 export interface WallpaperItem {
   localPath?: string
   id: string
@@ -16,10 +17,54 @@ export interface WallpaperItem {
   isBuiltin?: boolean
 }
 
+/** Persisted wallpaper inventory and active selections. */
 export interface WallpaperStoreState {
   customWallpapers: WallpaperItem[]
   activeBuiltinId: string
   activeCustomId: string
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+function stringField(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key]
+  return typeof value === 'string' ? value : undefined
+}
+
+function builtinId(value: unknown): string | undefined {
+  return typeof value === 'string' && BUILTIN_WALLPAPERS.some(wallpaper => wallpaper.id === value)
+    ? value
+    : undefined
+}
+
+function readWallpaperItem(value: unknown): WallpaperItem | null {
+  const record = asRecord(value)
+  if (!record) return null
+  const id = stringField(record, 'id')
+  if (!id || id.startsWith('builtin-')) return null
+  const type = record.type === 'video' ? 'video' : record.type === 'image' ? 'image' : null
+  if (!type) return null
+  const blob = record.blob instanceof Blob ? record.blob : undefined
+  let url = stringField(record, 'url') || ''
+  if (blob) {
+    try { url = URL.createObjectURL(blob) } catch { /* Keep the stored URL when object URLs are unavailable. */ }
+  }
+  const localPath = stringField(record, 'localPath')
+  const poster = stringField(record, 'poster')
+  return {
+    id,
+    name: stringField(record, 'name') || 'Custom Wallpaper',
+    type,
+    ...(localPath !== undefined ? { localPath } : {}),
+    ...(blob ? { blob } : {}),
+    url,
+    ...(poster !== undefined ? { poster } : {}),
+    isBuiltin: false,
+  }
 }
 
 const DB_NAME = 'dsh_liquid_glass_wallpapers'
@@ -30,7 +75,7 @@ const ACTIVE_POSTER_KEY = 'dsh.ui-liquid-glass.active_poster'
 void ACTIVE_POSTER_KEY
 
 function openDB(): Promise<IDBDatabase | null> {
-  if (typeof window === 'undefined' || !window.indexedDB) {
+  if (typeof window === 'undefined') {
     return Promise.resolve(null)
   }
   return new Promise((resolve) => {
@@ -54,99 +99,15 @@ function openDB(): Promise<IDBDatabase | null> {
   })
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onloadend = () => {
-      const dataUrl = reader.result as string
-      const base64 = dataUrl.split(',')[1] || ''
-      resolve(base64)
-    }
-    reader.onerror = reject
-    reader.readAsDataURL(blob)
-  })
-}
-
 let memoryStoreCache: WallpaperStoreState | null = null
 
+/**
+ * Persists wallpaper selection and custom assets in IndexedDB and localStorage.
+ * @param state Wallpaper inventory and selection to save.
+ */
 export async function saveWallpaperStore(state: WallpaperStoreState): Promise<void> {
   memoryStoreCache = { ...state }
   const customList = Array.isArray(state.customWallpapers) ? state.customWallpapers : []
-
-  // 1. Upload custom files to host disk to survive dynamic port switches & restarts
-  for (const it of customList) {
-    if (!it.isBuiltin) {
-      let ext = it.type === 'video' ? 'mp4' : 'png'
-      if (it.name && it.name.includes('.')) {
-        ext = it.name.split('.').pop() || ext
-      }
-
-      // A. If local absolute path exists (Electron Desktop)
-      if (it.localPath) {
-        try {
-          const res = await fetch('/api/liquid-glass/copy-local-file', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              sourcePath: it.localPath,
-              id: it.id,
-              ext,
-            }),
-          })
-          if (res.ok) {
-            const json = await res.json()
-            if (json.fileUrl) it.url = json.fileUrl
-          }
-        } catch {}
-      }
-
-      // B. If Blob exists in memory, upload via raw stream
-      if (it.blob instanceof Blob) {
-        try {
-          const uploadUrl = `/api/liquid-glass/upload-raw?id=${encodeURIComponent(it.id)}&ext=${encodeURIComponent(ext)}`
-          const res = await fetch(uploadUrl, {
-            method: 'POST',
-            body: it.blob,
-          })
-          if (res.ok) {
-            const json = await res.json()
-            if (json.fileUrl) it.url = json.fileUrl
-          }
-        } catch {}
-
-        // Fallback base64 upload
-        if (!it.url || it.url.startsWith('blob:')) {
-          try {
-            const base64Data = await blobToBase64(it.blob)
-            let posterBase64 = ''
-            if (it.poster && it.poster.startsWith('data:image')) {
-              posterBase64 = it.poster.split(',')[1] || ''
-            }
-            const res = await fetch('/api/liquid-glass/upload-wallpaper', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                id: it.id,
-                ext,
-                base64Data,
-                posterBase64,
-              }),
-            })
-            if (res.ok) {
-              const json = await res.json()
-              if (json.fileUrl) it.url = json.fileUrl
-              if (json.posterUrl) it.poster = json.posterUrl
-            }
-          } catch {}
-        }
-      }
-
-      // C. Always ensure non-empty persistent URL
-      if (!it.url || it.url === '') {
-        it.url = `/api/liquid-glass/wallpaper-file?id=${it.id}&ext=${ext}`
-      }
-    }
-  }
 
   const rawItems = customList.filter(it => !it.isBuiltin).map(it => ({
     id: it.id,
@@ -183,24 +144,6 @@ export async function saveWallpaperStore(state: WallpaperStoreState): Promise<vo
   try {
     localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(payload))
   } catch {}
-
-  try {
-    await fetch('/api/liquid-glass/wallpapers', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        activeBuiltinId: state.activeBuiltinId,
-        activeCustomId: state.activeCustomId,
-        customWallpapers: rawItems.map(it => ({
-          id: it.id,
-          name: it.name,
-          type: it.type,
-          url: it.url,
-          poster: it.poster,
-        })),
-      }),
-    }).catch(() => {})
-  } catch {}
 }
 
 // In-flight loader promise: two concurrent callers (constructor sync + boot
@@ -208,6 +151,10 @@ export async function saveWallpaperStore(state: WallpaperStoreState): Promise<vo
 // the earlier set leaks.
 let storeLoadPromise: Promise<WallpaperStoreState> | null = null
 
+/**
+ * Loads the saved wallpaper inventory and selection, sharing concurrent hydration.
+ * @returns Saved or default wallpaper state.
+ */
 export async function loadWallpaperStore(): Promise<WallpaperStoreState> {
   if (memoryStoreCache) {
     return { ...memoryStoreCache }
@@ -224,7 +171,7 @@ async function doLoadWallpaperStore(): Promise<WallpaperStoreState> {
 
   const db = await openDB()
   if (db) {
-    const data = await new Promise<any | null>((resolve) => {
+    const data: unknown = await new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_NAME, 'readonly')
         const store = tx.objectStore(STORE_NAME)
@@ -239,80 +186,23 @@ async function doLoadWallpaperStore(): Promise<WallpaperStoreState> {
         resolve(null)
       }
     })
-    if (data) {
-      if (data.activeBuiltinId && BUILTIN_WALLPAPERS.some(w => w.id === data.activeBuiltinId)) {
-        activeBuiltinId = data.activeBuiltinId
-      }
-      if (typeof data.activeCustomId === 'string') {
-        activeCustomId = data.activeCustomId
-      }
-      if (Array.isArray(data.customWallpapers)) {
-        customWallpapers = data.customWallpapers.filter((it: any) => !it.id?.startsWith('builtin-')).map((it: any) => {
-          let url = it.url || `/api/liquid-glass/wallpaper-file?id=${it.id}`
-          if (it.blob instanceof Blob) {
-            try {
-              url = URL.createObjectURL(it.blob)
-            } catch {}
-          }
-          return {
-            id: it.id,
-            name: it.name,
-            type: it.type,
-            blob: it.blob instanceof Blob ? it.blob : undefined,
-            url,
-            poster: typeof it.poster === 'string' ? it.poster : undefined,
-            isBuiltin: false,
-          }
-        })
+    const record = asRecord(data)
+    if (record) {
+      activeBuiltinId = builtinId(record.activeBuiltinId) ?? activeBuiltinId
+      activeCustomId = stringField(record, 'activeCustomId') ?? activeCustomId
+      if (Array.isArray(record.customWallpapers)) {
+        customWallpapers = record.customWallpapers
+          .map(readWallpaperItem)
+          .filter((item): item is WallpaperItem => item !== null)
       }
     }
   }
 
-  // Fallback / sync from disk API (survives dynamic port change and fresh browser state)
-  try {
-    const res = await fetch('/api/liquid-glass/wallpapers')
-    if (res.ok) {
-      const disk = await res.json()
-      if (disk && typeof disk === 'object') {
-        if (disk.activeBuiltinId && BUILTIN_WALLPAPERS.some(w => w.id === disk.activeBuiltinId)) {
-          activeBuiltinId = disk.activeBuiltinId
-        }
-        if (typeof disk.activeCustomId === 'string' && disk.activeCustomId) {
-          activeCustomId = disk.activeCustomId
-        }
-        if (Array.isArray(disk.customWallpapers) && disk.customWallpapers.length > 0) {
-          const diskItems: WallpaperItem[] = disk.customWallpapers.map((it: any) => {
-            const existing = customWallpapers.find(c => c.id === it.id)
-            return {
-              id: it.id,
-              name: it.name || 'Custom Wallpaper',
-              type: it.type || 'image',
-              blob: existing?.blob,
-              url: existing?.url || it.url || `/api/liquid-glass/wallpaper-file?id=${it.id}`,
-              poster: it.poster || existing?.poster,
-              isBuiltin: false,
-            }
-          })
-          if (customWallpapers.length === 0) {
-            customWallpapers = diskItems
-          } else {
-            for (const d of diskItems) {
-              if (!customWallpapers.some(c => c.id === d.id)) {
-                customWallpapers.push(d)
-              }
-            }
-          }
-        }
-      }
-    }
-  } catch {}
-
   const result: WallpaperStoreState = {
-    customWallpapers: Array.isArray(customWallpapers) ? customWallpapers : [],
+    customWallpapers,
     activeBuiltinId,
     activeCustomId,
   }
   memoryStoreCache = result
   return result
 }
-

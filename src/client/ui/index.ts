@@ -34,11 +34,11 @@ export const UI_CATALOG: readonly { name: string; props: string; purpose: string
   {
     name: 'Segmented',
     props: 'label, value, options, onSelect',
-    purpose: 'Evenly split hairline-frame picker with a business-tint active cell.',
+    purpose: 'Appearance-owned adapter for the shared segmented control.',
   },
   {
     name: 'Modal',
-    props: 'open, title, onClose, children, className?',
+    props: 'open, title, closeLabel, onClose, children, className?',
     purpose: 'Centered modal dialog over a dimmed mask; Escape and mask click close.',
   },
 ]

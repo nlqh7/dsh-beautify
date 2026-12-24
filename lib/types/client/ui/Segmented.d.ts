@@ -3,7 +3,7 @@ export interface SegmentedOption<T extends string> {
     label: string;
 }
 export interface SegmentedProps<T extends string> {
-    /** Accessible name for the button group. */
+    /** Accessible name for the radio group. */
     label: string;
     value: T;
     options: readonly SegmentedOption<T>[];
@@ -11,8 +11,8 @@ export interface SegmentedProps<T extends string> {
 }
 /**
  * Render a segmented picker.
- * @param props - segmented props.
- * @returns the button group.
+ * @param props - picker props; selection is controlled by the owner.
+ * @returns the radio group element.
  */
 export declare function Segmented<T extends string>({ label, value, options, onSelect }: SegmentedProps<T>): import("react").JSX.Element;
 //# sourceMappingURL=Segmented.d.ts.map

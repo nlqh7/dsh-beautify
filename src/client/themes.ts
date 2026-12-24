@@ -6,6 +6,7 @@
  */
 import type { ThemeDefinition, ThemeTokens } from '@deepseek-ai/dsh-client-ui-theme/client'
 import { WALLPAPERS, type Wallpaper } from './wallpapers.ts'
+import { ASCII_SHARK_THEME_ID, asciiSharkWallpaper } from './ascii-shark-art.ts'
 import { WALLPAPERS_DARK } from './wallpapers-dark.ts'
 import { WALLPAPER_THUMBS } from './wallpapers-thumbs.ts'
 import { DEFAULT_SCRIM_STRENGTH } from '../dream-settings.ts'
@@ -67,11 +68,12 @@ export interface WallpaperKnobs {
 }
 
 /**
- * Build the wallpaper background CSS: a left-to-right readability scrim over
- * the wallpaper, focused by the wallpaper's own focus point. Strength is
- * 0 (no scrim, wallpaper fully visible) to 1 (full default scrim). Tweaks
- * override the focus point; the blur radius is applied by the caller via a
- * dedicated wallpaper layer (buildScrim only emits the focus position).
+ * Build wallpaper CSS with a left-to-right readability scrim and focus point.
+ * @param p Palette supplying the scrim color.
+ * @param wallpaper Wallpaper image and default focus.
+ * @param strength Scrim strength from 0 to 1.
+ * @param tweak Optional focus overrides; blur is applied by the caller.
+ * @returns CSS background value.
  */
 export function buildScrim(p: DreamSkinPalette, wallpaper: Wallpaper, strength: number, tweak?: Partial<WallpaperTweak>): string {
   const s = Math.max(0, Math.min(1, strength))
@@ -85,10 +87,9 @@ export function buildScrim(p: DreamSkinPalette, wallpaper: Wallpaper, strength: 
 }
 
 /**
- * Build a programmatic ambient gradient from a palette, so every preset shows
- * a layered background without shipping image assets: two accent glows over a
- * diagonal base wash. Inspired by the ambience-first skins of the dsh-web-ui
- * family, generated from each palette's own colors rather than copied art.
+ * Build a layered ambient background from palette colors without image assets.
+ * @param p Palette supplying the gradient colors.
+ * @returns CSS background value containing accent glows and a base wash.
  */
 export function buildAmbient(p: DreamSkinPalette): string {
   const glow = (color: string, alpha: number, x: string, y: string, size: string): string =>
@@ -204,7 +205,14 @@ function tokensFor(p: DreamSkinPalette, wallpaper: Wallpaper | undefined): Theme
   }
 }
 
-/** Build a full theme definition from a palette and an optional wallpaper (custom themes). */
+/**
+ * Build an immutable theme definition from a palette and optional wallpaper.
+ * @param id Theme identifier.
+ * @param colorScheme Host color scheme supported by the theme.
+ * @param p Palette supplying theme tokens.
+ * @param wallpaper Optional wallpaper used by the base background token.
+ * @returns Immutable theme definition.
+ */
 export function buildThemeDefinition(
   id: string,
   colorScheme: 'light' | 'dark',
@@ -214,9 +222,9 @@ export function buildThemeDefinition(
   return Object.freeze({ id, colorScheme, tokens: Object.freeze(tokensFor(p, wallpaper)) })
 }
 
-/** Resolve a preset's wallpaper from the shipped wallpaper table. */
+/** Resolve a preset's wallpaper: a shipped image, or the generated ASCII sheet. */
 function wallpaperFor(id: string): Wallpaper | undefined {
-  const w = WALLPAPERS[id]
+  const w = id === ASCII_SHARK_THEME_ID ? asciiSharkWallpaper() : WALLPAPERS[id]
   if (w === undefined) return undefined
   const thumb = WALLPAPER_THUMBS[id]
   return thumb === undefined ? w : { ...w, thumb }
@@ -233,14 +241,16 @@ function wallpaperFor(id: string): Wallpaper | undefined {
  * Only the url/focus of the night variant replace the base entry; the preview
  * thumbnail is borrowed from the day variant (the picker keeps showing the
  * theme's signature art, and night artwork carries no thumbnail of its own).
+ * @param id Preset identifier.
+ * @param dark Whether the host uses its dark appearance.
+ * @returns Matching wallpaper, or undefined when the preset has no artwork.
  */
 export function wallpaperForMode(id: string, dark: boolean): Wallpaper | undefined {
-  const base = WALLPAPERS[id]
+  const base = wallpaperFor(id)
   if (base === undefined) return undefined
   const night = dark ? WALLPAPERS_DARK[id] : undefined
-  const source = night === undefined ? base : { ...night, thumb: base.thumb }
-  const thumb = WALLPAPER_THUMBS[id]
-  return thumb === undefined ? source : { ...source, thumb }
+  if (night === undefined) return base
+  return { ...night, ...(base.thumb === undefined ? {} : { thumb: base.thumb }) }
 }
 
 /**
@@ -295,9 +305,19 @@ export interface DreamSkinPreset {
   wallpaper?: Wallpaper
   /** Original palette, for dynamic scrim rebuilds. */
   palette: DreamSkinPalette
+  /**
+   * Backdrop presets retain the host palette instead of applying preset tokens.
+   */
+  backgroundOnly?: boolean
 }
 
-function preset(id: string, label: string, colorScheme: 'light' | 'dark', palette: DreamSkinPalette): DreamSkinPreset {
+function preset(
+  id: string,
+  label: string,
+  colorScheme: 'light' | 'dark',
+  palette: DreamSkinPalette,
+  options?: { backgroundOnly?: boolean },
+): DreamSkinPreset {
   const wp = wallpaperFor(id)
   return {
     id,
@@ -309,12 +329,72 @@ function preset(id: string, label: string, colorScheme: 'light' | 'dark', palett
     }),
     swatches: Object.freeze([palette.background, palette.accent, palette.text]),
     ...(wp === undefined ? {} : { wallpaper: wp }),
+    ...(options?.backgroundOnly === true ? { backgroundOnly: true } : {}),
     palette,
   }
 }
 
+/**
+ * Theme the plugin paints for a browser that has never chosen one, and the
+ * target of "restore defaults".
+ */
+export const DEFAULT_THEME_ID = ASCII_SHARK_THEME_ID
+
 /** Shipped local presets, in display order. */
 export const DREAM_SKIN_PRESETS: readonly DreamSkinPreset[] = Object.freeze([
+  // ── 默认：纸面 ASCII 鲨（stackedlol/ascii-sharks）──
+  // 只作为背景存在：backgroundOnly 让 applySkin 跳过全部设计令牌，宿主保持
+  // 自己的布局与配色，纸面只出现在背景层。调色板仅用于选择器里的色卡。
+  preset(ASCII_SHARK_THEME_ID, 'ASCII Sharks', 'light', {
+    background: '#ffffff',
+    panel: '#f7f7f7',
+    panelAlt: '#ededed',
+    accent: '#252525',
+    accentAlt: '#414141',
+    secondary: '#898989',
+    highlight: '#5d5d5d',
+    text: '#191919',
+    muted: '#737373',
+    line: 'rgba(25, 25, 25, 0.16)',
+  }, { backgroundOnly: true }),
+  // ── DeepSeek ──
+  preset('deepseek', 'DeepSeek-鲸鱼娘', 'light', {
+    background: '#bd9999',
+    panel: '#abb4cf',
+    panelAlt: '#c3cee4',
+    accent: '#7a4e29',
+    accentAlt: '#ceb683',
+    secondary: '#85c1cc',
+    highlight: '#455b78',
+    text: '#352970',
+    muted: '#030303',
+    line: '#d3d3d4',
+  }),
+  preset('maid-whale', '云鲸纸面 · 女仆装', 'light', {
+    background: '#eef4f7',
+    panel: '#f7fafb',
+    panelAlt: '#e3eef2',
+    accent: '#3d7a99',
+    accentAlt: '#6ba3c2',
+    secondary: '#88b4cd',
+    highlight: '#2d5f7a',
+    text: '#1d2b33',
+    muted: '#6b7c85',
+    line: 'rgba(61, 122, 153, 0.25)',
+  }),
+  // 深海女仆工坊：与 chrome 皮肤配套的调色板（海军蓝 + 金色）。
+  preset('maid-atelier', '深海女仆工坊', 'light', {
+    background: '#dce6f5',
+    panel: 'rgba(248, 250, 255, 0.72)',
+    panelAlt: 'rgba(235, 240, 250, 0.84)',
+    accent: '#526aa8',
+    accentAlt: '#8ea5da',
+    secondary: '#c5a468',
+    highlight: '#405a99',
+    text: '#172347',
+    muted: '#52618f',
+    line: 'rgba(71, 91, 145, 0.3)',
+  }),
   // ── 内置 ──
   preset('dream-codex', 'Codex 默认暗色', 'dark', {
     background: '#111318',
@@ -388,18 +468,6 @@ export const DREAM_SKIN_PRESETS: readonly DreamSkinPreset[] = Object.freeze([
     text: '#f0f0ef',
     muted: '#939393',
     line: '#3f3f3f',
-  }),
-  preset('deepseek', 'DeepSeek-鲸鱼娘', 'light', {
-    background: '#bd9999',
-    panel: '#abb4cf',
-    panelAlt: '#c3cee4',
-    accent: '#7a4e29',
-    accentAlt: '#ceb683',
-    secondary: '#85c1cc',
-    highlight: '#455b78',
-    text: '#352970',
-    muted: '#030303',
-    line: '#d3d3d4',
   }),
   preset('mikuu-full-background', 'mikuu full background', 'light', {
     background: '#f5f6f7',
@@ -605,32 +673,6 @@ export const DREAM_SKIN_PRESETS: readonly DreamSkinPreset[] = Object.freeze([
     muted: '#b9aea1',
     line: 'rgba(227, 63, 54, 0.30)',
   }),
-  // ── 女仆装 ──
-  preset('maid-whale', '云鲸纸面 · 女仆装', 'light', {
-    background: '#eef4f7',
-    panel: '#f7fafb',
-    panelAlt: '#e3eef2',
-    accent: '#3d7a99',
-    accentAlt: '#6ba3c2',
-    secondary: '#88b4cd',
-    highlight: '#2d5f7a',
-    text: '#1d2b33',
-    muted: '#6b7c85',
-    line: 'rgba(61, 122, 153, 0.25)',
-  }),
-  // 深海女仆工坊：与 chrome 皮肤配套的调色板（海军蓝 + 金色）。
-  preset('maid-atelier', '深海女仆工坊', 'light', {
-    background: '#dce6f5',
-    panel: 'rgba(248, 250, 255, 0.72)',
-    panelAlt: 'rgba(235, 240, 250, 0.84)',
-    accent: '#526aa8',
-    accentAlt: '#8ea5da',
-    secondary: '#c5a468',
-    highlight: '#405a99',
-    text: '#172347',
-    muted: '#52618f',
-    line: 'rgba(71, 91, 145, 0.3)',
-  }),
   // ── dsh-web-ui 皮肤主题（背景图壁纸） ──
   // 蓝色幻想：鲸墨靛蓝白天，靛蓝夜。
   preset('blue-fantasy', '蓝色幻想', 'light', {
@@ -671,4 +713,4 @@ export const DREAM_SKIN_PRESETS: readonly DreamSkinPreset[] = Object.freeze([
     text: '#eef2f8',
     muted: '#6d84c0',
     line: 'rgba(120, 192, 240, 0.16)',
-  }),])
+  })])

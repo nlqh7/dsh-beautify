@@ -1,8 +1,8 @@
 /**
  * Vendored DSH balance whale widget (MeteorNOX/DeepSeek-Balance-Whale-Widget,
- * MIT). Bundled into dsh-beautify so the "pet + balance" companion ships with
- * the skin plugin. The implementation is compiled JS kept verbatim; this
- * declaration mirrors its exports for TypeScript consumers.
+ * MIT), synchronized at upstream v0.4.2 and bundled into dsh-beautify with
+ * local reaction and subagent compatibility. This declaration mirrors the
+ * named exports consumed by the beautify host.
  */
 export const name: string
 export const inject: readonly string[]

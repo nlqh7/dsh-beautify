@@ -1,115 +1,134 @@
 /**
- * dsh-wallpaper-engine — client (browser) half source.
- *
- * CANONICAL source; `scripts/build-client.mjs` emits `lib/client.js`. Edit this
- * file, run `npm run build`. Do not hand-edit `lib/client.js`.
- *
- * The plugin:
- *   1. Fetches the wallpaper inventory from the host half's same-origin route
- *      (GET /wallpaper-engine/inventory). A "刷新" button refetches on demand so
- *      newly downloaded Wallpaper Engine wallpapers appear without a page reload.
- *   2. Renders the selected wallpaper BEHIND the DSH GUI: a `position:fixed;
- *      z-index:-1` child of `document.body`, plus a scrim (darkened overlay). The
- *      app frame + sidebar backgrounds are made transparent so the wallpaper
- *      shows through the whole frame while the scrim keeps text readable.
- *   3. Applies four user-adjustable effects, each with its own slider:
- *      - 壁纸模糊 (wallpaper blur) → `--we-wallpaper-blur`
- *      - 暗化 (scrim strength)      → `--we-scrim-color`
- *      - 边框 (border emphasis)     → `--dsw-alias-border-l1/l2` alpha
- *      - 玻璃 (glass blur on panels)→ `--we-blur` + frosted-glass backgrounds
- *      The "glass" effect turns the opaque conversation surfaces (composer card,
- *      message bubbles, raised panels) into translucent frosted glass backed by
- *      `backdrop-filter`, so the wallpaper shows through them softly.
- *   4. Automatic rotation over USER-DEFINED carousel lists (轮播列表): the user
- *      can create any number of lists, pick wallpapers into each from the
- *      inventory, and give each list its own switch interval and order. Lists
- *      are persisted client-side (localStorage), so rotation never depends on
- *      Wallpaper Engine's own config.json playlist paths. A playable WE
- *      playlist is imported as the first list on first run so the feature
- *      starts working out of the box.
+ * Subscribes a React picker to wallpaper selection changes.
+ * @returns {WallpaperSelectionState} Current wallpaper selection state.
  */
-export declare function useStore(): {
-    url: null;
-    type: null;
-    playing: boolean;
-    loading: boolean;
-    rotationTimer: null;
-    editing: null;
-    inventory: {
-        installDir: null;
-        wallpapers: never[];
-        total: number;
-        portableCount: number;
-        playlists: never[];
-        error: null;
-    };
-    loaded: boolean;
-    scrim: number;
-    border: number;
+export function useStore(): WallpaperSelectionState;
+/**
+ * Fetches Wallpaper Engine inventory without discarding the persisted selection.
+ * @returns Promise resolving after the inventory and selection have been reconciled.
+ */
+export function loadInventory(): Promise<void>;
+/**
+ * Persists and displays an inventory wallpaper, or clears it when unavailable.
+ * @param id Wallpaper identifier, or an empty value to clear the selection.
+ * @param [options] Optional close behavior.
+ * @param [options.restoreMaid] Whether the deferred close may restore the maid
+ * theme suspended by this wallpaper; theme switches disable that restoration.
+ */
+export function applySelection(id: any, options?: any): void;
+/**
+ * Sets and persists one Wallpaper Engine effect knob.
+ * @param kind One of 'scrim', 'border', 'blur', or 'wallpaperBlur'.
+ * @param value New slider value.
+ */
+export function setWeEffect(kind: any, value: any): void;
+/**
+ * Reads global wallpaper knobs, falling back to defaults for invalid data.
+ * @returns {WallpaperKnobSettings} Blur, focus, and scrim settings.
+ */
+export function readWallpaper(): WallpaperKnobSettings;
+/**
+ * Merges and persists wallpaper knob overrides.
+ * @param partial Partial blur, focus, or scrim settings.
+ */
+export function setWallpaper(partial: any): void;
+/** Toggles play/pause of the active wallpaper. */
+export function toggleWePlay(): void;
+/**
+ * Reads global glass knobs, inheriting legacy settings on first use.
+ * @returns {GlassSettings} Validated glass settings, or defaults for invalid data.
+ */
+export function readGlass(): GlassSettings;
+/**
+ * Sets, persists, and applies one glass knob.
+ * @param kind One of 'blur', 'saturate', 'highlight', or 'border'.
+ * @param value New knob value.
+ */
+export function setGlass(kind: any, value: any): void;
+/** Applies persisted glass settings to body attributes and CSS variables. */
+export function applyGlass(): void;
+/**
+ * Registers wallpaper rendering and effect subscriptions with the client lifecycle.
+ * @param ctx Client plugin context providing effect registration.
+ */
+export function initWallpaperLayer(ctx: any): void;
+export type WallpaperKnobSettings = {
+    /**
+     * Wallpaper blur in pixels.
+     */
     blur: number;
-    wallpaperBlur: number;
-    rotationEnabled: boolean;
-    rotationInterval: number;
-    rotationGroupId: string;
-    rotationGroups: never[];
-    rotationSeeded: boolean;
-    id: string;
-} | {
-    url: null;
-    type: null;
-    playing: boolean;
-    loading: boolean;
-    rotationTimer: null;
-    editing: null;
-    inventory: {
-        installDir: null;
-        wallpapers: never[];
-        total: number;
-        portableCount: number;
-        playlists: never[];
-        error: null;
-    };
-    loaded: boolean;
-    id: any;
-    scrim: any;
-    border: any;
-    blur: any;
-    wallpaperBlur: any;
-    rotationEnabled: boolean;
-    rotationGroupId: any;
-    rotationGroups: {
-        id: any;
-        name: any;
-        interval: any;
-        order: string;
-        wallpaperIds: any;
-    }[];
-    rotationSeeded: boolean;
-};
-export declare function loadInventory(): Promise<void>;
-export declare function applySelection(id: any): void;
-/** Set one effect knob by kind: 'scrim' | 'border' | 'blur' | 'wallpaperBlur'. */
-export declare function setWeEffect(kind: any, value: any): void;
-/** Read the global wallpaper knobs; malformed or missing data yields the defaults. */
-export declare function readWallpaper(): {
-    blur: number;
+    /**
+     * Horizontal focus, or -1 for the preset default.
+     */
     focusX: number;
+    /**
+     * Vertical focus, or -1 for the preset default.
+     */
     focusY: number;
+    /**
+     * Scrim strength, or -1 for the preset default.
+     */
     scrim: number;
 };
-/** Merge wallpaper knob overrides ('blur' | 'focusX' | 'focusY' | 'scrim'). */
-export declare function setWallpaper(partial: any): void;
-/** Toggle play/pause of the active wallpaper. */
-export declare function toggleWePlay(): void;
-/** Read the global glass knobs; malformed or missing data yields the defaults. */
-export declare function readGlass(): {
+export type GlassSettings = {
+    /**
+     * Glass blur in pixels.
+     */
     blur: number;
+    /**
+     * Glass saturation multiplier.
+     */
     saturate: number;
+    /**
+     * Glass highlight opacity.
+     */
     highlight: number;
+    /**
+     * Glass border opacity.
+     */
     border: number;
 };
-/** Set one glass knob by kind: 'blur' | 'saturate' | 'highlight' | 'border'. */
-export declare function setGlass(kind: any, value: any): void;
-export declare function applyGlass(): void;
-export declare function initWallpaperLayer(ctx: any): void;
+export type WallpaperInventoryItem = {
+    /**
+     * Wallpaper identifier.
+     */
+    id: string;
+    /**
+     * Display title.
+     */
+    title: string;
+    /**
+     * Whether the wallpaper can be rendered.
+     */
+    playable: boolean;
+    /**
+     * Preview image URL.
+     */
+    preview: string | null;
+};
+export type WallpaperSelectionState = {
+    /**
+     * Selected wallpaper identifier.
+     */
+    id: string;
+    /**
+     * Whether inventory loading has completed.
+     */
+    loaded: boolean;
+    /**
+     * Wallpaper blur in pixels.
+     */
+    wallpaperBlur: number;
+    /**
+     * Scrim strength from 0 to 1.
+     */
+    scrim: number;
+    /**
+     * Inventory state.
+     */
+    inventory: {
+        wallpapers: WallpaperInventoryItem[];
+        error: string | null;
+    };
+};
 //# sourceMappingURL=wallpaper-layer.d.ts.map

@@ -707,18 +707,19 @@ const MAID_CSS = `
       background-image: none !important;
     }
   }
-`;
+`
 
-const MAID_CSS_TAG = "dsh-beautify/maid-skin";
-if (typeof document !== "undefined" &&
-    document.querySelector("style[data-plugin-css=" + JSON.stringify(MAID_CSS_TAG) + "]") === null) {
-  const tag = document.createElement("style");
-  tag.dataset.plugin = "dsh-beautify";
-  tag.dataset.pluginCss = MAID_CSS_TAG;
-  tag.textContent = MAID_CSS;
-  document.head.appendChild(tag);
+const MAID_CSS_TAG = 'dsh-beautify/maid-skin'
+if (typeof document !== 'undefined' &&
+    document.querySelector('style[data-plugin-css=' + JSON.stringify(MAID_CSS_TAG) + ']') === null) {
+  const tag = document.createElement('style')
+  tag.dataset.plugin = 'dsh-beautify'
+  tag.dataset.pluginCss = MAID_CSS_TAG
+  tag.textContent = MAID_CSS
+  document.head.appendChild(tag)
 }
 
+/** Controls the active maid skin's color scheme, layout, and cleanup. */
 export interface MaidSkinController {
   setMode(mode: 'light' | 'dark'): void
   setWide(wide: boolean): void
@@ -727,8 +728,8 @@ export interface MaidSkinController {
 
 /**
  * Mount the maid-whale chrome (backdrop, mascot, favicon, sidebar surface,
- * frames, ornaments) and return its controller. The caller owns mode
- * propagation; the chrome retracts fully on dispose.
+ * frames, ornaments). The caller owns mode propagation.
+ * @returns Controller that retracts the chrome on disposal.
  */
 export function initMaidSkin(): MaidSkinController {
   const body = document.body
@@ -815,7 +816,7 @@ export function initMaidSkin(): MaidSkinController {
     const mode = dark ? 'dark' : 'light'
     const haze = dark
       ? 'linear-gradient(rgba(18, 31, 47, 0.52), rgba(18, 31, 47, 0.52))'
-      : 'linear-gradient(rgba(255, 254, 249, 0.60), rgba(255, 254, 249, 0.60))'
+      : 'linear-gradient(rgba(255, 254, 249, 0.28), rgba(255, 254, 249, 0.28))'
     const paper = dark ? PAPER_BACKDROP_DARK : PAPER_BACKDROP_LIGHT
     body.style.setProperty('background-image', `${haze}, url("${ILLUSTRATED_BACKGROUND}"), ${paper}`)
     body.style.setProperty('background-position', 'center, calc(50% + 80px) calc(100% - 80px), center, center, center')

@@ -1,21 +1,23 @@
-# ui/ — 可复用基础组件
+# ui/ — Reusable primitives
 
-shadcn 哲学：组件是**自有源码**（copy-paste 可控），用 DSH 的 `--dsw-*` token 适配，
-**不用 Tailwind、不写死色值、不引组件库**。新增功能 UI 只能组合这里的组件。
+English | [中文](README.zh.md)
 
-## 组件目录（AI 契约）
+The shadcn philosophy: components are **owned source** (copy-paste and customize), adapted through DSH `--dsw-*` tokens, with **no Tailwind, hardcoded colors, or component library**. New feature UI must compose these components.
 
-| 组件 | props | 用途 |
+## Component catalog (AI contract)
+
+| Component | props | Purpose |
 |---|---|---|
-| `Button` | `children`, `onClick?`, `selected?`, `variant?`(`default`/`ghost`), `className?` | 带选中态的 token 按钮 |
-| `Slider` | `value`, `min?`(0), `max?`(1), `step?`(0.01), `label`, `onChange` | token 滑块，值显示为百分比 |
-| `Knob` | `label`, `value`, `min?`(0), `max?`(1), `step?`(0.01), `unit?`, `onChange`, `disabled?` | 带数字框+单位的滑块（外观行配方） |
-| `Segmented` | `label`, `value`, `options`, `onSelect` | 等分发丝线框选择器，选中格带业务色 tint |
+| `Button` | `children`, `onClick?`, `selected?`, `variant?`(`default`/`ghost`), `className?` | Token-based button with selected state |
+| `Slider` | `value`, `min?`(0), `max?`(1), `step?`(0.01), `label`, `onChange` | Token-based slider with percentage display |
+| `Knob` | `label`, `value`, `min?`(0), `max?`(1), `step?`(0.01), `unit?`, `onChange`, `disabled?` | Slider with numeric input and unit (appearance-row recipe) |
+| `Segmented` | `label`, `value`, `options`, `onSelect` | Equal-width hairline selector with a semantic tint on the selected segment |
+| `Modal` | `open`, `title`, `closeLabel`, `onClose`, `children`, `className?` | Body-portaled picker with focus containment, Escape dismissal, and return focus |
 
-## AI 必须遵守的约束
+## Rules for AI
 
-1. 新 UI 只能**组合** `ui/` 组件，不能自由发明新的样式层。
-2. 颜色只用 `--dsw-*` token（`var(--dsw-alias-*)`），禁止字面色值。
-3. 组件 props 变更必须**同步更新本目录**（README + `index.ts` 的 `UI_CATALOG`）。
-4. 一个功能一个文件，放 `features/`，不往 `ui/` 塞业务逻辑。
-5. 拿不准改哪个组件时，先读 `UI_CATALOG`，不要凭记忆发明 props。
+1. New UI must **compose** `ui/` components rather than invent another styling layer.
+2. Colors must use `--dsw-*` tokens (`var(--dsw-alias-*)`), never literal values.
+3. Component prop changes must update this directory's README and `index.ts` `UI_CATALOG` together.
+4. Keep one feature per file under `features/`; do not put business logic in `ui/`.
+5. Read `UI_CATALOG` before choosing a component; never invent props from memory.

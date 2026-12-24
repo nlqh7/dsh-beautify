@@ -7,30 +7,20 @@
     "allowJs": true,
     "checkJs": false
   },
-  "include": [
-    "src"
-  ],
+  "include": ["src"],
   "references": [
-    {
-      "path": "../ui-theme"
-    },
-    {
-      "path": "../../settings/settings"
-    },
-    {
-      "path": "../ui-slots"
-    },
-    {
-      "path": "../store"
-    },
-    {
-      "path": "../ui-renderer"
-    },
-    {
-      "path": "../../runtime-diagnostics/invariants"
-    },
-    {
-      "path": "../../../vendor/cordis"
-    }
+    { "path": "../../../vendor/cordis" },
+    { "path": "../../../vendor/schemastery" },
+    { "path": "../locale/tsconfig.client.json" },
+    { "path": "../store" },
+    { "path": "../ui-primitives" },
+    { "path": "../ui-renderer" },
+    { "path": "../ui-settings/tsconfig.client.json" },
+    { "path": "../ui-session" },
+    { "path": "../ui-slots" },
+    { "path": "../ui-theme/tsconfig.client.json" },
+    { "path": "../ui-workspace" },
+    { "path": "../../api/session-controller/tsconfig.client.json" },
+    { "path": "../../settings/settings" }
   ]
 }

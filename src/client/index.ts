@@ -11,38 +11,59 @@ import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
 // Type-only: pulls the settings shell's SlotMap merge (the 'settings.section' entry).
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 // Type-only: pulls the renderer's Context merge (ctx.slots / ctx.uiRenderer).
-// Before rc.8 this merge came from the ui-slots entry; alpha.2 moved it here and
-// ui-slots no longer exports a `/client` subpath, so without this import
-// `ctx.slots` is simply missing from the Context type.
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@deepseek-ai/dsh-api-session-controller/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { BoundActions } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
-import { DREAM_SKIN_PRESETS, NIGHT_SCRIM, buildAmbient, buildScrim, wallpaperForMode } from './themes.ts'
+import { DEFAULT_THEME_ID, DREAM_SKIN_PRESETS, NIGHT_SCRIM, buildAmbient, buildScrim, wallpaperForMode } from './themes.ts'
+import { ASCII_SHARK_BACKDROP_ATTRIBUTE, mountAsciiSharkBackdrop, unmountAsciiSharkBackdrop } from './ascii-shark-backdrop.ts'
 import type { DreamSkinPalette, WallpaperKnobs, WallpaperTweak } from './themes.ts'
 import type { Wallpaper } from './wallpapers.ts'
-import { applyGlass, applySelection, initWallpaperLayer, readGlass, readWallpaper, setWallpaper } from './wallpaper-layer.ts'
+import { applyGlass, applySelection, initWallpaperLayer, readGlass, readWallpaper, setWallpaper } from './wallpaper-layer.js'
 import { initMaidSkin } from './maid-skin.ts'
 import type { MaidSkinController } from './maid-skin.ts'
 import { initMaidAtelier } from './maid-atelier-skin.ts'
-import { initWhaleCursor } from './whale-cursor.ts'
+import { initWhaleCursor, type CursorRenderer } from './whale-cursor.ts'
+import { DEFAULT_CURSOR_RENDERER } from './cursor-native.ts'
 import { LiquidGlassLayer } from './liquid-glass/theme-layer.ts'
-import { LIQUID_GLASS_LEVELS, type LiquidGlassLevel, type LiquidGlassSettings } from './liquid-glass/settings-store.ts'
 import {
+  LIQUID_GLASS_DEFAULTS,
+  LIQUID_GLASS_LEVEL_KEY,
+  LIQUID_GLASS_SETTINGS_KEY,
+  readLiquidGlassSettings,
+  type LiquidGlassSettings,
+} from './liquid-glass/settings-store.ts'
+import { en as liquidGlassEn, NS as LIQUID_GLASS_NS, zh as liquidGlassZh } from './liquid-glass/locales.ts'
+import {
+  DEFAULT_CURSOR_SKIN,
   readCursorUploads,
   writeCursorUploads,
   type CursorSkinId,
 } from './cursor-images.ts'
 import { initSettingsPerf } from './settings-perf.ts'
+import { fetchDiagnostics, readCachedDiagnostics, standDownFeatures, writeCachedDiagnostics } from './conflict-status.ts'
+import { buildCustomThemeSkin } from './custom-theme.ts'
 import { createDreamSkinStore } from './settings-store.ts'
 import { DreamSkinSettings } from './DreamSkinSettings.tsx'
 import type { CustomThemeInput, DreamSkinInjected } from './DreamSkinSettings.tsx'
 import { DEFAULT_SCRIM_STRENGTH } from '../dream-settings.ts'
+import { en, zh, type BeautifyLocaleKey } from './locales.ts'
+import { initModelProviderWatcher } from './model-provider-watcher.ts'
 
-/** Required services: theme registry (for built-in modes), the slot system,
- * and the sessions runtime (subagent catalog for the baby-whale parade).
- * `sessions` must be injected explicitly — Cordis contexts are strict proxies
- * and reading an un-injected property throws, which would kill the plugin. */
-export const inject = ['theme', 'slots', 'workspaces', 'sessions']
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface LocaleNamespaceMap {
+    /** Appearance settings, cursor, wallpaper, and widget copy. */
+    'settings.beautify': BeautifyLocaleKey
+  }
+}
+
+/** Locale namespace owned by the appearance section. */
+const NS = 'settings.beautify'
+
+/** Required services for themes, localized settings, and subagent presence. */
+export const inject = ['theme', 'slots', 'workspaces', 'sessions', 'locale']
 
 /** Renders nothing: ui-theme's appearance row is superseded by the 外观 section. */
 const HiddenAppearanceRow = (): null => null
@@ -58,6 +79,7 @@ const SKIN_TOKENS = [
   '--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2',
   '--dsw-alias-bg-layer-3', '--dsw-alias-bg-module-platform',
   '--dsw-alias-bg-multi-select', '--dsw-alias-bg-overlay', '--dsw-alias-bg-skeleton',
+  '--dsw-alias-state-business-tertiary',
   '--dsw-alias-border-l1', '--dsw-alias-border-l2',
   '--dsw-alias-border-l2-darkmode-thin', '--dsw-alias-border-l3',
   '--dsw-alias-border-l4', '--dsw-alias-border-subtle',
@@ -168,31 +190,58 @@ interface StoredPrefs {
   cursorSize: number
   /** Per-state enable map; false keeps the native cursor for that state. */
   cursorStateOverrides: Record<string, boolean>
+  /** How the art is drawn: follow-layer sprite or native CSS cursor. */
+  cursorRenderer: CursorRenderer
 }
 
 /** Read persisted prefs, falling back to defaults on malformed or missing data. */
 function readPrefs(): StoredPrefs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw === null) return { themeId: 'maid-atelier', scrimStrength: DEFAULT_SCRIM_STRENGTH, cursorEnabled: true, cursorSkin: 'whale', cursorSize: 48, cursorStateOverrides: {} }
+    if (raw === null) {
+      return {
+        themeId: DEFAULT_THEME_ID,
+        scrimStrength: DEFAULT_SCRIM_STRENGTH,
+        cursorEnabled: true,
+        cursorSkin: DEFAULT_CURSOR_SKIN,
+        cursorSize: 48,
+        cursorStateOverrides: {},
+        cursorRenderer: DEFAULT_CURSOR_RENDERER,
+      }
+    }
     const parsed = JSON.parse(raw) as Partial<StoredPrefs>
+    const cursorSkin: CursorSkinId = parsed.cursorSkin === 'custom'
+      || parsed.cursorSkin === 'minimal'
+      || parsed.cursorSkin === 'whale-classic'
+      || parsed.cursorSkin === 'whale'
+      ? parsed.cursorSkin : DEFAULT_CURSOR_SKIN
     return {
-      themeId: typeof parsed.themeId === 'string' ? parsed.themeId : 'maid-atelier',
+      themeId: parsed.themeId === 'mist-ocean' ? DEFAULT_THEME_ID
+        : typeof parsed.themeId === 'string' ? parsed.themeId : DEFAULT_THEME_ID,
       scrimStrength: typeof parsed.scrimStrength === 'number'
         ? parsed.scrimStrength
         : DEFAULT_SCRIM_STRENGTH,
       cursorEnabled: parsed.cursorEnabled !== false,
-      cursorSkin: parsed.cursorSkin === 'custom' ? 'custom' : 'whale',
+      cursorSkin,
       cursorSize: typeof parsed.cursorSize === 'number'
         ? Math.min(64, Math.max(24, parsed.cursorSize))
         : 48,
-      cursorStateOverrides: typeof parsed.cursorStateOverrides === 'object' && parsed.cursorStateOverrides !== null
+      cursorStateOverrides: typeof parsed.cursorStateOverrides === 'object'
         ? parsed.cursorStateOverrides
         : {},
+      cursorRenderer: parsed.cursorRenderer === 'follower' ? 'follower' : DEFAULT_CURSOR_RENDERER,
       ...(parsed.customTheme === undefined ? {} : { customTheme: parsed.customTheme }),
     }
   } catch {
-    return { themeId: 'maid-atelier', scrimStrength: DEFAULT_SCRIM_STRENGTH, cursorEnabled: true, cursorSkin: 'whale', cursorSize: 48, cursorStateOverrides: {} }
+    return {
+      themeId: DEFAULT_THEME_ID,
+      scrimStrength: DEFAULT_SCRIM_STRENGTH,
+      cursorEnabled: true,
+      cursorSkin: DEFAULT_CURSOR_SKIN,
+      cursorSize: 48,
+      cursorStateOverrides: {},
+      cursorRenderer: DEFAULT_CURSOR_RENDERER,
+    }
   }
 }
 
@@ -204,27 +253,10 @@ function writePrefs(prefs: StoredPrefs): void {
   } catch { /* storage full or blocked; keep the UI working unpersisted */ }
 }
 
-/** Build the custom-skin palette + wallpaper from the user's form. */
-function customSkin(custom: CustomThemeInput | undefined): { palette: DreamSkinPalette; wallpaper: Wallpaper } | undefined {
-  if (custom === undefined || custom.wallpaperUrl === '') return undefined
-  const palette: DreamSkinPalette = {
-    background: custom.background,
-    panel: custom.panel ?? custom.background,
-    panelAlt: custom.panelAlt ?? custom.background,
-    accent: custom.accent,
-    accentAlt: custom.accent,
-    secondary: custom.accent,
-    highlight: custom.accent,
-    text: custom.text,
-    muted: custom.muted ?? custom.text,
-    line: custom.line ?? custom.accent,
-  }
-  return { palette, wallpaper: { url: custom.wallpaperUrl, focusX: 0.5, focusY: 0.5 } }
-}
-
 /** The maid-whale theme id whose chrome (frames + ornaments) mounts. */
 const MAID_THEME_ID = 'maid-whale'
 const MAID_ATELIER_THEME_ID = 'maid-atelier'
+const LIQUID_THEME_ID = 'liquid-glass'
 
 /**
  * Skins whose palette is a fixed brand colour but whose *surfaces* repaint for
@@ -247,46 +279,39 @@ const SUBAGENT_EVENT = 'dshw:subagents'
  * it into the baby-whale parade: one small whale per subagent, lifecycled
  * 1:1 with the subagent session (appear together, leave together), a cry per
  * arrival (staggered when several arrive at once), and a numeric bubble.
- * Sessions may be absent on minimal hosts — the whole watcher is optional
- * and fails closed.
+ * A ready request replays the current identities so a late-loaded widget does
+ * not miss existing subagents. The watcher is absent on minimal hosts.
  */
 function initSubagentWatcher(ctx: ClientContext): () => void {
-  const sessions = (ctx as unknown as {
-    sessions?: { list?: { getSnapshot(): unknown; subscribe(fn: () => void): () => void } }
-  }).sessions
-  const list = sessions?.list
-  if (list === undefined || typeof list.subscribe !== 'function' || typeof list.getSnapshot !== 'function') {
-    return () => {}
-  }
+  let disposed = false
+  const list = ctx.sessions.list
   const readIds = (): string[] => {
-    try {
-      const snap = list.getSnapshot() as {
-        current?: string
-        subagentsByParent?: Record<string, { entries?: Array<{ kind?: string; id?: string }> }>
-      }
-      const current = snap?.current
-      const catalog = current === undefined ? undefined : snap?.subagentsByParent?.[current]
-      if (catalog === undefined || !Array.isArray(catalog.entries)) return []
-      return catalog.entries
-        .filter(e => e?.kind === 'child' && typeof e.id === 'string')
-        .map(e => e.id as string)
-    } catch {
-      return []
-    }
+    const snapshot = list.getSnapshot()
+    const current = Object.values(snapshot.byId).find(session => (session.retainedBy.mainView ?? 0) > 0)
+    if (current === undefined) return []
+    return (current.projectionValues?.subagentCatalog ?? []).map(entry => entry.id)
   }
   let lastIds = readIds()
+  const emit = (): void => {
+    window.dispatchEvent(new CustomEvent(SUBAGENT_EVENT, { detail: { ids: lastIds } }))
+  }
   const sync = (): void => {
+    if (disposed) return
     try {
       const ids = readIds()
       const changed = ids.length !== lastIds.length || ids.some((id, i) => id !== lastIds[i])
       if (changed) {
         lastIds = ids
-        window.dispatchEvent(new CustomEvent(SUBAGENT_EVENT, { detail: { ids } }))
+        emit()
       }
     } catch { /* never let a watcher tick break the host */ }
   }
+  const replay = (): void => { if (!disposed) emit() }
+  window.addEventListener('dshw:subagents-ready', replay)
   const unsubscribe = list.subscribe(() => { sync() })
   return () => {
+    disposed = true
+    window.removeEventListener('dshw:subagents-ready', replay)
     try { unsubscribe() } catch { /* noop */ }
   }
 }
@@ -390,6 +415,9 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${Math.min(1, Math.max(0, alpha))})`
 }
 
+/** Features this session must not mount because an upstream plugin owns them. */
+let standDown: ReadonlySet<string> = new Set()
+
 /** Apply a skin by writing DSW tokens directly on <body> — the maid-whale way,
  * no theme-service registration. Empty/unknown ids clear the overrides.
  */
@@ -398,21 +426,50 @@ function applySkin(themeId: string, scrimStrength: number, custom?: CustomThemeI
   // While a WE wallpaper is active, its stylesheet rules own the frame/glass
   // tokens; inline skin values must not outrank them or the wallpaper hides.
   const weActive = document.body.hasAttribute('data-we-wallpaper')
+  // Any skin repaints the frame, so a leftovers backdrop/motion from the
+  // previous theme is dropped here and re-armed below only when it applies.
+  // Re-applying the ocean theme itself (a knob tweak, a preference sync) keeps
+  // the running sim: re-seeding it would make the sharks jump.
+  const oceanPreset = DREAM_SKIN_PRESETS.find(p => p.id === themeId)
+  const keepOcean = oceanPreset?.backgroundOnly === true
+    && !standDown.has('theme')
+    && document.body.hasAttribute(ASCII_SHARK_BACKDROP_ATTRIBUTE)
+  if (!keepOcean) {
+    unmountAsciiSharkBackdrop()
+  }
   const clear = (): void => {
     for (const token of SKIN_TOKENS) {
       if (weActive && WE_OVERRIDDEN_TOKENS.has(token)) continue
       style.removeProperty(token)
     }
   }
+  // A user-installed Dream Skin owns the palette. Painting ours on top would
+  // fight it token by token, so stand down entirely: clear whatever this
+  // session painted and let the host (or theirs) stay in charge.
+  if (standDown.has('theme')) {
+    clear()
+    document.body.removeAttribute('data-dsh-skin-mode')
+    document.body.removeAttribute('data-dsh-skin-adaptive')
+    return
+  }
+  // 纯背景主题（ASCII Sharks）：只铺背景，不接管任何设计令牌，宿主布局与配色原样保留。
+  if (oceanPreset?.backgroundOnly === true) {
+    clear()
+    document.body.removeAttribute('data-dsh-skin-mode')
+    document.body.removeAttribute('data-dsh-skin-adaptive')
+    removeThemeWallpaperLayer()
+    if (!keepOcean) mountAsciiSharkBackdrop()
+    return
+  }
   const skin = themeId === 'custom'
     ? (() => {
       // custom 主题无明暗信息：清掉标记，回退宿主偏好判断
       document.body.removeAttribute('data-dsh-skin-mode')
       document.body.removeAttribute('data-dsh-skin-adaptive')
-      return customSkin(custom)
+      return buildCustomThemeSkin(custom)
     })()
     : (() => {
-      const preset = DREAM_SKIN_PRESETS.find((p) => p.id === themeId)
+      const preset = DREAM_SKIN_PRESETS.find(p => p.id === themeId)
       if (preset === undefined) return undefined
       // 发布主题明暗：设置页背景（settings-perf）据此适配暗/亮，
       // 不依赖宿主偏好 data-ds-dark-theme（宿主亮色 + 暗色主题时会误判）。
@@ -433,6 +490,7 @@ function applySkin(themeId: string, scrimStrength: number, custom?: CustomThemeI
     document.body.removeAttribute('data-dsh-skin-adaptive')
     clear()
     removeThemeWallpaperLayer()
+
     applyGlass()
     return
   }
@@ -470,6 +528,7 @@ function applySkin(themeId: string, scrimStrength: number, custom?: CustomThemeI
   set('--dsw-alias-bg-multi-select', skin.palette.panelAlt)
   set('--dsw-alias-bg-overlay', skin.palette.panelAlt)
   set('--dsw-alias-bg-skeleton', skin.palette.panelAlt)
+  set('--dsw-alias-state-business-tertiary', skin.palette.panelAlt)
   set('--dsw-alias-border-l1', skin.palette.line)
   set('--dsw-alias-border-l2', skin.palette.line)
   set('--dsw-alias-border-l2-darkmode-thin', skin.palette.line)
@@ -561,99 +620,166 @@ function applySkin(themeId: string, scrimStrength: number, custom?: CustomThemeI
     style.setProperty('--dsw-specific-bubble', hexToRgba(skin.palette.panel, alpha))
     style.setProperty('--dsw-specific-menu', hexToRgba(skin.palette.panelAlt, alpha))
   }
+
 }
 
-/**
- * Register every Dream Skin preset, restore persisted state, and mount the
- * 外观 switching section.
- * @param ctx - the browser plugin context.
- */
-// 液态玻璃皮肤（vendored from Rainpomelo/deepseek-harness-liquid-glass-theme）：
-// 由设置面板「液态玻璃」档位控制（localStorage + 窗口事件）。档位：
-//   off(关闭) / lite(轻量·纯毛玻璃无 WebGL) / standard(标准·降级透镜) / ultra(极致·全效果)
-const LIQUID_GLASS_STORAGE_KEY = 'dsh-beautify:liquidGlass'
-const LIQUID_GLASS_TOGGLE_EVENT = 'dsh:liquid-glass-toggle'
-const LIQUID_GLASS_SETTINGS_EVENT = 'dsh:liquid-glass-settings'
-// 「先关了」标记：液态玻璃全屏 WebGL + 毛玻璃对低配/集显开销过大（曾卡死浏览器），
-// 本版本一次性强制关闭并清除开启残留（只生效一次），之后完全尊重用户显式设置。
-const LIQUID_GLASS_QUARANTINE_KEY = 'dsh-beautify:liquidGlassQuarantined'
-
-function normalizeLevel(v: string | null): LiquidGlassLevel {
-  if (v === 'lite' || v === 'standard' || v === 'ultra') return v
-  if (v === '1') return 'standard' // 兼容旧开启标记
-  return 'off'
-}
-
-function initLiquidGlass(ctx: ClientContext): () => void {
-  let layer: LiquidGlassLayer | null = null
-  const applyLevel = (level: LiquidGlassLevel): void => {
-    try {
-      if (level === 'off') {
-        layer?.setEnabled(false)
-        return
-      }
-      if (layer === null) layer = new LiquidGlassLayer(ctx as never)
-      // 强制重建：先关再应用参数再开 —— setEnabled(true) 在 enabled 已为 true 时会
-      // 直接短路返回，档位切换（lite↔standard↔ultra）必须走完整 sync（重建 ambient/挂 shader）
-      layer.setEnabled(false)
-      layer.updateSettings({ ...LIQUID_GLASS_LEVELS[level] })
-      layer.setEnabled(true)
-    } catch (err) { /* never break the host */ }
-  }
+/** Migrate the previous local settings without allowing them to override future edits. */
+function readInitialLiquidGlassSettings(): LiquidGlassSettings {
   try {
-    if (localStorage.getItem(LIQUID_GLASS_QUARANTINE_KEY) !== '1') {
-      localStorage.setItem(LIQUID_GLASS_STORAGE_KEY, 'off')
-      localStorage.setItem(LIQUID_GLASS_QUARANTINE_KEY, '1')
+    const stored = JSON.parse(localStorage.getItem(LIQUID_GLASS_SETTINGS_KEY) || '{}') as unknown
+    const patch = readLiquidGlassSettings(stored)
+    const previousLevel = localStorage.getItem(LIQUID_GLASS_LEVEL_KEY)
+    return {
+      ...LIQUID_GLASS_DEFAULTS,
+      ...patch,
+      enabled: previousLevel === null ? patch.enabled ?? false : previousLevel !== 'off',
     }
-  } catch { /* noop */ }
-  let level: LiquidGlassLevel = 'off'
-  try { level = normalizeLevel(localStorage.getItem(LIQUID_GLASS_STORAGE_KEY)) } catch { /* noop */ }
-  applyLevel(level)
-  const onToggle = (e: Event): void => {
-    const detail = (e as CustomEvent<{ level?: LiquidGlassLevel; on?: boolean }>).detail
-    let next: LiquidGlassLevel = 'off'
-    if (detail?.level !== undefined) {
-      next = normalizeLevel(String(detail.level))
-    } else if (detail?.on === true) {
-      next = 'standard' // 兼容旧 {on:true} 事件
-    }
-    try { localStorage.setItem(LIQUID_GLASS_STORAGE_KEY, next) } catch { /* noop */ }
-    applyLevel(next)
+  } catch {
+    return { ...LIQUID_GLASS_DEFAULTS }
   }
-  // Single-knob tweaks (fps cap / per-layer blur): merge into the persisted
-  // settings and hot-apply. Level presets intentionally overwrite l1/modalBlur
-  // (a level IS a preset); fpsCap is not part of any level so it survives
-  // level switches.
-  const onSettings = (e: Event): void => {
-    const detail = (e as CustomEvent<Partial<LiquidGlassSettings>>).detail
-    if (detail === undefined || detail === null) return
+}
+
+/** Apply the complete optical settings document exposed by the upstream controls. */
+function initLiquidGlass(ctx: ClientContext, initial: LiquidGlassSettings) {
+  let layer: LiquidGlassLayer | null = null
+  let current = initial
+
+  const applySettings = (): void => {
     try {
-      const merged = { ...JSON.parse(localStorage.getItem('dsh.ui-liquid-glass.settings') || '{}'), ...detail }
-      localStorage.setItem('dsh.ui-liquid-glass.settings', JSON.stringify(merged))
-    } catch { /* noop */ }
-    layer?.updateSettings(detail)
+      localStorage.setItem(LIQUID_GLASS_SETTINGS_KEY, JSON.stringify(current))
+      localStorage.removeItem(LIQUID_GLASS_LEVEL_KEY)
+    } catch { /* Storage is optional; the in-memory store remains authoritative. */ }
+    try {
+      // A user-installed liquid-glass theme already paints this surface; a
+      // second shader layer would double the blur cost and fight its tokens.
+      if (current.enabled && !standDown.has('glass')) {
+        if (layer === null) layer = new LiquidGlassLayer(ctx)
+        layer.updateSettings(current)
+        layer.setEnabled(true)
+      } else {
+        layer?.setEnabled(false)
+      }
+      applyGlass()
+    } catch { /* A visual feature must not break the host. */ }
   }
-  window.addEventListener(LIQUID_GLASS_TOGGLE_EVENT, onToggle)
-  window.addEventListener(LIQUID_GLASS_SETTINGS_EVENT, onSettings)
-  return () => {
-    window.removeEventListener(LIQUID_GLASS_TOGGLE_EVENT, onToggle)
-    window.removeEventListener(LIQUID_GLASS_SETTINGS_EVENT, onSettings)
-    try { layer?.dispose() } catch { /* noop */ }
-    layer = null
+
+  const update = (patch: Partial<LiquidGlassSettings>): void => {
+    current = { ...current, ...patch }
+    applySettings()
+  }
+
+  applySettings()
+  return {
+    update,
+    dispose: (): void => {
+      try { layer?.dispose() } catch { /* noop */ }
+      layer = null
+      applyGlass()
+    },
   }
 }
 
 export function apply(ctx: ClientContext): void {
+  // Decide what to stand down on *before* anything paints. The cached verdict
+  // comes from the previous run; the host refreshes it below, and a change
+  // takes effect on the next start (the set of installed plugins cannot change
+  // mid-session, so acting immediately would only buy a flash of one palette).
+  let disposed = false
+  const cachedDiagnostics = readCachedDiagnostics()
+  standDown = standDownFeatures(cachedDiagnostics)
+  void fetchDiagnostics().then((live) => {
+    if (disposed || live === undefined) return
+    const changed = JSON.stringify(live.delegated) !== JSON.stringify(cachedDiagnostics.delegated)
+    writeCachedDiagnostics(live)
+    if (!changed) return
+    // Applied on the next start, by design: unmounting a skin mid-session makes
+    // the page flash from one palette to another for no benefit.
+    console.info('[dsh-beautify] 插件冲突状态已变化，将在下次启动时生效。')
+  })
+  ctx.effect(() => [
+    ctx.locale.register(NS, { zh, en }),
+    ctx.locale.register(LIQUID_GLASS_NS, { zh: liquidGlassZh, en: liquidGlassEn }),
+  ], 'dsh-beautify: appearance dictionaries')
   initWallpaperLayer(ctx)
-  const disposeLiquidGlass = initLiquidGlass(ctx)
+  const liquidSettings = readInitialLiquidGlassSettings()
+  const store = createDreamSkinStore()
+  const liquidController = initLiquidGlass(ctx, liquidSettings)
   // Skin-independent performance overrides for the settings surface (mask
   // backdrop-filter drop + off-screen row skipping); disposed with the plugin.
   const disposeSettingsPerf = initSettingsPerf()
   // Baby-whale parade relay: current session's subagent count → DOM event.
-  const disposeSubagentWatcher = initSubagentWatcher(ctx)
+  ctx.effect(() => initSubagentWatcher(ctx), 'dsh-beautify: subagent watcher')
+  ctx.effect(() => initModelProviderWatcher(ctx), 'dsh-beautify: model provider watcher')
 
-  const store = createDreamSkinStore()
   let bound: BoundActions<typeof store> | undefined
+  let liquidReturnThemeId: string | null = null
+  let liquidViewSettings: LiquidGlassSettings = liquidSettings
+  const liquidListeners = new Set<() => void>()
+  const emitLiquid = (): void => {
+    for (const listener of liquidListeners) listener()
+  }
+  const applyLiquidPatch = (patch: Partial<LiquidGlassSettings>): void => {
+    liquidViewSettings = { ...liquidViewSettings, ...patch }
+    liquidController.update(patch)
+    emitLiquid()
+  }
+  const liquidSet = <K extends keyof LiquidGlassSettings>(key: K, value: LiquidGlassSettings[K]): void => {
+    applyLiquidPatch({ [key]: value })
+  }
+  const setLiquidEnabled = (enabled: boolean): void => {
+    if (enabled === liquidViewSettings.enabled) return
+    if (enabled) {
+      const current = readPrefs()
+      liquidReturnThemeId = current.themeId === LIQUID_THEME_ID ? DEFAULT_THEME_ID : current.themeId
+      const next = readPrefs()
+      next.themeId = LIQUID_THEME_ID
+      writePrefs(next)
+      applySelection('', { restoreMaid: false })
+      applySkin('', next.scrimStrength, next.customTheme)
+      syncMaidSkin(LIQUID_THEME_ID)
+      bound?.syncSkinPreference(LIQUID_THEME_ID)
+      applyLiquidPatch({ enabled: true })
+      return
+    }
+    applyLiquidPatch({ enabled: false })
+    const restore = liquidReturnThemeId ?? DEFAULT_THEME_ID
+    const next = readPrefs()
+    next.themeId = restore
+    writePrefs(next)
+    if (BUILTIN_MODES.has(restore)) {
+      ctx.theme.setTheme(restore)
+      applySkin('', next.scrimStrength, next.customTheme)
+      bound?.syncSkinPreference(restore)
+    } else {
+      applySkin(restore, next.scrimStrength, next.customTheme)
+      bound?.syncSkinPreference(restore)
+    }
+    syncMaidSkin(restore)
+    liquidReturnThemeId = null
+  }
+  const applyLiquidPreset = (patch: Partial<LiquidGlassSettings>): void => {
+    const { enabled, ...rest } = patch
+    if (Object.keys(rest).length > 0) applyLiquidPatch(rest)
+    if (enabled !== undefined) setLiquidEnabled(enabled)
+  }
+  const liquidGlassFace: DreamSkinInjected['liquidGlass'] = {
+    get: () => liquidViewSettings,
+    subscribe: (listener) => {
+      liquidListeners.add(listener)
+      return () => { liquidListeners.delete(listener) }
+    },
+    t: ctx.locale.bind(LIQUID_GLASS_NS),
+    setEnabled: setLiquidEnabled,
+    applyPreset: applyLiquidPreset,
+    setL1Blur: (value: number) => { liquidSet('l1Blur', value) },
+    setL1Opacity: (value: number) => { liquidSet('l1Opacity', value) },
+    setL1Border: (value: number) => { liquidSet('l1Border', value) },
+    setLensBlur: (value: number) => { liquidSet('lensBlur', value) },
+    setL3MaskOpacity: (value: number) => { liquidSet('l3MaskOpacity', value) },
+    setBackground: (value: 'gradient' | 'wallpaper') => { liquidSet('background', value) },
+    setWallpaper: (value: string) => { liquidSet('wallpaper', value) },
+    setBgBlur: (value: number) => { liquidSet('bgBlur', value) },
+  }
 
   // Maid chrome (frames + ornaments / atelier layers): mounted only while one
   // of the maid themes is selected, disposed on every switch, mode follows the
@@ -661,8 +787,11 @@ export function apply(ctx: ClientContext): void {
   let maid: MaidSkinController | undefined
   let atelier: MaidSkinController | undefined
   const syncMaidSkin = (themeId: string): void => {
-    const wantsMaid = themeId === MAID_THEME_ID
-    const wantsAtelier = themeId === MAID_ATELIER_THEME_ID
+    // A user-installed maid-atelier owns both maid themes; ours would stack a
+    // second set of frames on the same page.
+    const maidFree = !standDown.has('maid')
+    const wantsMaid = maidFree && themeId === MAID_THEME_ID
+    const wantsAtelier = maidFree && themeId === MAID_ATELIER_THEME_ID
     if (wantsMaid && maid === undefined) {
       maid = initMaidSkin()
       const dark = document.body.hasAttribute('data-ds-dark-theme')
@@ -701,22 +830,45 @@ export function apply(ctx: ClientContext): void {
   // `cursorEnabled` is a live binding so toggling it from settings re-evaluates
   // the gate without remounting the cursor.
   let cursorEnabled = prefs.cursorEnabled
-  const cursor = initWhaleCursor(() => cursorEnabled, prefs.cursorSkin, prefs.cursorSize, false)
+  const cursor = initWhaleCursor(
+    () => cursorEnabled,
+    prefs.cursorSkin,
+    prefs.cursorSize,
+    false,
+    prefs.cursorRenderer,
+  )
   cursor.setStateOverrides(prefs.cursorStateOverrides)
-  if (BUILTIN_MODES.has(prefs.themeId)) {
-    ctx.theme.setTheme(prefs.themeId)
-    applySkin('', prefs.scrimStrength, prefs.customTheme)
+  if (liquidSettings.enabled && !standDown.has('glass')) {
+    liquidReturnThemeId = prefs.themeId === LIQUID_THEME_ID ? DEFAULT_THEME_ID : prefs.themeId
+    const next = readPrefs()
+    next.themeId = LIQUID_THEME_ID
+    writePrefs(next)
+    applySkin('', next.scrimStrength, next.customTheme)
+    syncMaidSkin(LIQUID_THEME_ID)
   } else {
-    applySkin(prefs.themeId, prefs.scrimStrength, prefs.customTheme)
+    const initialTheme = prefs.themeId === LIQUID_THEME_ID ? DEFAULT_THEME_ID : prefs.themeId
+    if (initialTheme !== prefs.themeId) {
+      const next = readPrefs()
+      next.themeId = initialTheme
+      writePrefs(next)
+    }
+    if (BUILTIN_MODES.has(initialTheme)) {
+      ctx.theme.setTheme(initialTheme)
+      applySkin('', prefs.scrimStrength, prefs.customTheme)
+    } else {
+      applySkin(initialTheme, prefs.scrimStrength, prefs.customTheme)
+    }
+    syncMaidSkin(initialTheme)
   }
-  syncMaidSkin(prefs.themeId)
 
   // Mirror built-in-mode changes; re-apply the skin after a mode switch so the
   // theme-service presenter does not leave our token overrides behind.
   ctx.on('theme/change', (snapshot: ThemeSnapshot) => {
-    bound?.syncPreference(snapshot.preference, snapshot.revision)
     const current = readPrefs()
-    if (!BUILTIN_MODES.has(current.themeId)) {
+    if (BUILTIN_MODES.has(current.themeId)) {
+      bound?.syncPreference(snapshot.preference, snapshot.revision)
+    } else {
+      bound?.syncSkinPreference(current.themeId)
       applySkin(current.themeId, current.scrimStrength, current.customTheme)
     }
     syncMaidSkin(current.themeId)
@@ -727,14 +879,18 @@ export function apply(ctx: ClientContext): void {
     // Re-sync from the getter so no event is lost between registration and
     // first render (the store's revision guard drops stale duplicates).
     const snapshot = ctx.theme.getTheme()
-    bound.syncPreference(snapshot.preference, snapshot.revision)
+    const current = readPrefs()
+    if (BUILTIN_MODES.has(current.themeId)) bound.syncPreference(snapshot.preference, snapshot.revision)
+    else bound.syncSkinPreference(current.themeId)
     bound.syncScrim(readPrefs().scrimStrength)
     bound.syncCursorEnabled(readPrefs().cursorEnabled)
     bound.syncCursorSkin(readPrefs().cursorSkin)
     bound.syncCursorSize(readPrefs().cursorSize)
     bound.syncCursorStateOverrides(readPrefs().cursorStateOverrides)
+    bound.syncCursorRenderer(readPrefs().cursorRenderer)
     return {
       presets: DREAM_SKIN_PRESETS,
+      liquidGlass: liquidGlassFace,
       setCursorStateOverride: (state: string, on: boolean) => {
         const next = readPrefs()
         const overrides = { ...next.cursorStateOverrides }
@@ -776,6 +932,13 @@ export function apply(ctx: ClientContext): void {
         bound?.syncCursorSkin(id)
         cursor.setSkin(id)
       },
+      setCursorRenderer: (renderer: CursorRenderer) => {
+        const next = readPrefs()
+        next.cursorRenderer = renderer
+        writePrefs(next)
+        bound?.syncCursorRenderer(renderer)
+        cursor.setRenderer(renderer)
+      },
       setCursorSize: (px: number) => {
         const next = readPrefs()
         next.cursorSize = px
@@ -786,7 +949,7 @@ export function apply(ctx: ClientContext): void {
       saveCursorUpload: (state: string, dataUrl: string | null) => {
         const uploads = readCursorUploads()
         if (dataUrl === null) {
-          delete uploads[state]
+          Reflect.deleteProperty(uploads, state)
         } else {
           uploads[state] = dataUrl
         }
@@ -796,18 +959,30 @@ export function apply(ctx: ClientContext): void {
         bound?.syncCursorSkin('custom')
       },
       select: (id: string) => {
+        if (liquidViewSettings.enabled && BUILTIN_MODES.has(id)) {
+          // Keep liquid glass active when switching between light, dark, and system modes.
+          liquidReturnThemeId = id
+          ctx.theme.setTheme(id)
+          return
+        }
+        if (liquidViewSettings.enabled) applyLiquidPatch({ enabled: false })
+        liquidReturnThemeId = null
         const next = readPrefs()
+        const previousThemeId = next.themeId
         next.themeId = id
         writePrefs(next)
         // A theme switch is a wallpaper-source switch: the theme's own
         // wallpaper (or pure color) wins, so any WE wallpaper closes. Last
-        // selection wins; nothing is left behind.
-        applySelection('')
+        // selection wins; nothing is left behind. The deferred close must not
+        // resurrect the previous maid theme after its controller is disposed.
+        const restoreMaid = previousThemeId === id && (id === MAID_THEME_ID || id === MAID_ATELIER_THEME_ID)
+        applySelection('', { restoreMaid })
         if (BUILTIN_MODES.has(id)) {
           ctx.theme.setTheme(id)
           applySkin('', next.scrimStrength, next.customTheme)
         } else {
           applySkin(id, next.scrimStrength, next.customTheme)
+          bound?.syncSkinPreference(id)
         }
         syncMaidSkin(id)
       },
@@ -818,14 +993,18 @@ export function apply(ctx: ClientContext): void {
         applySkin(next.themeId, value, next.customTheme)
       },
       saveCustomTheme: (custom: CustomThemeInput) => {
+        if (liquidViewSettings.enabled) applyLiquidPatch({ enabled: false })
+        liquidReturnThemeId = null
         const next = readPrefs()
         next.customTheme = custom
         next.themeId = 'custom'
         writePrefs(next)
         // Same last-wins rule: applying a custom theme (own wallpaper or pure
-        // color) closes any WE wallpaper.
-        applySelection('')
+        // color) closes any WE wallpaper without restoring the previous skin.
+        applySelection('', { restoreMaid: false })
         applySkin('custom', next.scrimStrength, custom)
+        bound?.syncSkinPreference('custom')
+        syncMaidSkin('custom')
       },
       tweak: (partial: Partial<WallpaperKnobs>) => {
         setWallpaper(partial)
@@ -837,6 +1016,42 @@ export function apply(ctx: ClientContext): void {
         const next = readPrefs()
         applySkin(next.themeId, next.scrimStrength, next.customTheme)
       },
+      resetAll: () => {
+        liquidReturnThemeId = null
+        const next = {
+          themeId: DEFAULT_THEME_ID,
+          scrimStrength: DEFAULT_SCRIM_STRENGTH,
+          cursorEnabled: true,
+          cursorSkin: DEFAULT_CURSOR_SKIN,
+          cursorSize: 48,
+          cursorStateOverrides: {},
+          cursorRenderer: DEFAULT_CURSOR_RENDERER,
+        }
+        writePrefs(next)
+        applySelection('', { restoreMaid: false })
+        setWallpaper({ blur: 0, focusX: -1, focusY: -1, scrim: -1 })
+        applySkin(DEFAULT_THEME_ID, DEFAULT_SCRIM_STRENGTH)
+        syncMaidSkin(DEFAULT_THEME_ID)
+        bound?.syncSkinPreference(DEFAULT_THEME_ID)
+        bound?.syncScrim(DEFAULT_SCRIM_STRENGTH)
+        cursorEnabled = true
+        cursor.setSkin(DEFAULT_CURSOR_SKIN)
+        cursor.setSize(48)
+        cursor.setStateOverrides({})
+        cursor.refresh()
+        cursor.setState(null)
+        bound?.syncCursorEnabled(true)
+        bound?.syncCursorSkin(DEFAULT_CURSOR_SKIN)
+        bound?.syncCursorSize(48)
+        bound?.syncCursorStateOverrides({})
+        cursor.setRenderer(DEFAULT_CURSOR_RENDERER)
+        bound?.syncCursorRenderer(DEFAULT_CURSOR_RENDERER)
+        try {
+          localStorage.setItem('dsh-beautify:whaleSkin', 'dsniang')
+          window.dispatchEvent(new CustomEvent('dshw-skin-change', { detail: 'dsniang' }))
+        } catch { /* storage unavailable — the event still restores the widget */ }
+        applyLiquidPatch({ ...LIQUID_GLASS_DEFAULTS })
+      },
     }
   }
 
@@ -844,7 +1059,8 @@ export function apply(ctx: ClientContext): void {
     name: 'settings.section',
     id: 'dream-skin',
     order: 25,
-    label: '外观',
+    label: () => ctx.locale.bind(NS)('nav'),
+    locale: NS,
     store,
     inject: injected,
   }, DreamSkinSettings))
@@ -858,13 +1074,15 @@ export function apply(ctx: ClientContext): void {
     priority: -1,
   }, HiddenAppearanceRow))
 
-  // Retract the whale cursor and the dark-theme watcher with the plugin.
+  // Retract the whale cursor, backdrop, and watchers with the plugin.
   ctx.effect(() => () => {
+    disposed = true
+    standDown = new Set()
     disposeSettingsPerf()
-    disposeSubagentWatcher()
-    disposeLiquidGlass()
+    liquidController.dispose()
     darkObserver.disconnect()
     cursor.dispose()
+    unmountAsciiSharkBackdrop()
     if (maid !== undefined) {
       maid.dispose()
       maid = undefined

@@ -1,52 +1,53 @@
 import { type EngineStoreHandle } from '@deepseek-ai/dsh-client-store';
+/** Tunable CSS frosted-glass and backdrop options for liquid glass. */
 export interface LiquidGlassSettings {
     enabled: boolean;
+    /** Sidebar and side-rail backdrop blur in pixels (0..40). */
     l1Blur: number;
+    /** Surface frost opacity keeping foreground labels legible (0.25..0.92). */
     l1Opacity: number;
+    /** Hairline specular border opacity (0..0.4). */
     l1Border: number;
-    modalBlur: number;
-    l3MaskOpacity: number;
-    ior: number;
-    bulge: number;
-    dispersion: number;
-    bevel: number;
+    /** Floating composer and raised-card blur in pixels (0..32). */
     lensBlur: number;
-    darkening: number;
-    rimIntensity: number;
-    lightAngle: number;
-    vibrancy: number;
-    rippleAmp: number;
-    dropShadowOpacity: number;
-    dropShadowBlur: number;
-    dropShadowY: number;
+    /** Backdrop tint/dimming strength over the wallpaper (0..0.8). */
+    l3MaskOpacity: number;
+    /** Whether the backdrop uses packaged presets or user uploads. */
     background: 'gradient' | 'wallpaper';
+    /** Active wallpaper URL (image URL or `video:<url>|<poster>`). */
     wallpaper: string;
+    /** Blur applied directly to the backdrop wallpaper in pixels (0..40). */
     bgBlur: number;
-    bgLiquidEnabled: boolean;
-    bgLiquidAmp: number;
-    bgLiquidScale: number;
-    bgLiquidSpeed: number;
-    bgLiquidDispersion: number;
-    /** 轻量档：只应用 CSS 毛玻璃，不挂载每帧 WebGL shader（低配/集显可用）。 */
-    lite?: boolean;
-    /** 极致档：恢复全效果（1x 渲染、60fps、开水波），仅推荐独立显卡。 */
-    ultra?: boolean;
-    /** 标准档帧率上限（帧/秒）；ultra 固定 60，lite 不适用。默认 30。 */
-    fpsCap?: number;
 }
-/** 液态玻璃档位：off(关闭) / lite(轻量·纯毛玻璃) / standard(标准·降级透镜) / ultra(极致·全效果) */
-export type LiquidGlassLevel = 'off' | 'lite' | 'standard' | 'ultra';
-export declare const LIQUID_GLASS_LEVELS: Record<Exclude<LiquidGlassLevel, 'off'>, Partial<LiquidGlassSettings>>;
+/** Legacy localStorage key retained for one-time migration. */
+export declare const LIQUID_GLASS_LEVEL_KEY = "dsh-beautify:liquidGlass";
+/** Current localStorage key for liquid-glass settings. */
+export declare const LIQUID_GLASS_SETTINGS_KEY = "dsh.ui-liquid-glass.settings";
+/** Local-storage key for the user's saved liquid-glass preset. */
+export declare const USER_PRESET_KEY = "dsh.ui-liquid-glass.user-preset";
+/** Default liquid-glass settings; disabled until explicitly opted in. */
 export declare const LIQUID_GLASS_DEFAULTS: LiquidGlassSettings;
-export declare const USER_PRESET_KEY = "dsh.ui-liquid-glass.user_preset";
+/**
+ * Validates known fields from an untrusted persistence payload.
+ * @param value Parsed JSON from localStorage.
+ * @returns Validated partial settings; unknown and legacy fields are dropped.
+ */
+export declare function readLiquidGlassSettings(value: unknown): Partial<LiquidGlassSettings>;
+/** Reactive settings state with its last accepted synchronization revision. */
 export interface LiquidGlassRowState extends LiquidGlassSettings {
     revision: number;
 }
+/** Settings payload synchronized into the store. */
 export interface LiquidGlassSettingsPayload extends LiquidGlassSettings {
 }
 type LiquidGlassRowActions = {
     sync: (draft: LiquidGlassRowState, next: LiquidGlassSettingsPayload, revision: number) => void;
 };
-export declare function createLiquidGlassRowStore(): EngineStoreHandle<LiquidGlassRowState, LiquidGlassRowActions>;
+/**
+ * Creates the reactive store backing the liquid-glass settings card.
+ * @param initial Initial settings snapshot, defaulting to factory values.
+ * @returns Store handle with monotonic revision synchronization.
+ */
+export declare function createLiquidGlassRowStore(initial?: LiquidGlassSettings): EngineStoreHandle<LiquidGlassRowState, LiquidGlassRowActions>;
 export {};
 //# sourceMappingURL=settings-store.d.ts.map

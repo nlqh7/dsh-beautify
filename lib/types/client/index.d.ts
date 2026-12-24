@@ -6,10 +6,14 @@
  * built-in, so no registration race).
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis';
-/** Required services: theme registry (for built-in modes), the slot system,
- * and the sessions runtime (subagent catalog for the baby-whale parade).
- * `sessions` must be injected explicitly — Cordis contexts are strict proxies
- * and reading an un-injected property throws, which would kill the plugin. */
+import { type BeautifyLocaleKey } from './locales.ts';
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+    interface LocaleNamespaceMap {
+        /** Appearance settings, cursor, wallpaper, and widget copy. */
+        'settings.beautify': BeautifyLocaleKey;
+    }
+}
+/** Required services for themes, localized settings, and subagent presence. */
 export declare const inject: string[];
 export declare function apply(ctx: ClientContext): void;
 //# sourceMappingURL=index.d.ts.map

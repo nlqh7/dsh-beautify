@@ -1,5 +1,6 @@
 import { FRAME_ART, FRAME_IDS, type FrameId, type FrameMode } from './frame-art.generated.ts'
 
+/** Controls decorative frame resources, host markers, and cleanup. */
 export interface FrameController {
   sync(): void
   setMode(mode: FrameMode): void
@@ -49,9 +50,9 @@ const CONVERSATION_CSS_MODULES = {
 
 function cssModuleClass(document: Document, moduleId: string, exportName: string): string | undefined {
   const style = Array.from(document.querySelectorAll<HTMLStyleElement>('style[data-plugin-css]'))
-    .find((candidate) => candidate.dataset.pluginCss === moduleId)
+    .find(candidate => candidate.dataset.pluginCss === moduleId)
   const safeExportName = exportName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return style?.textContent?.match(new RegExp(`\\.([\\w-]+_${safeExportName})(?=[\\s,{.:#>\\[])`))?.[1]
+  return style?.textContent.match(new RegExp(`\\.([\\w-]+_${safeExportName})(?=[\\s,{.:#>\\[])`))?.[1]
 }
 
 interface MessageTarget {
@@ -76,15 +77,15 @@ function messageTargets(body: HTMLElement): MessageTarget[] {
     : []
   const assistantMessages = assistantRootClass && assistantBodyClass
     ? Array.from(body.getElementsByClassName(assistantRootClass))
-        .filter((target): target is HTMLElement => target instanceof HTMLElement)
-        .flatMap((target) => {
-          const content = Array.from(target.children)
-            .find((child) => child instanceof HTMLElement && child.classList.contains(assistantBodyClass))
-          if (!(content instanceof HTMLElement)) return []
-          return Array.from(content.children)
-            .filter((child): child is HTMLElement => child instanceof HTMLElement)
-            .filter((child) => !reasoningRootClass || !child.classList.contains(reasoningRootClass))
-        })
+      .filter((target): target is HTMLElement => target instanceof HTMLElement)
+      .flatMap((target) => {
+        const content = Array.from(target.children)
+          .find(child => child instanceof HTMLElement && child.classList.contains(assistantBodyClass))
+        if (!(content instanceof HTMLElement)) return []
+        return Array.from(content.children)
+          .filter((child): child is HTMLElement => child instanceof HTMLElement)
+          .filter(child => !reasoningRootClass || !child.classList.contains(reasoningRootClass))
+      })
     : []
 
   return [
@@ -95,10 +96,7 @@ function messageTargets(body: HTMLElement): MessageTarget[] {
 
 function isVisible(target: HTMLElement, body: HTMLElement): boolean {
   if (target.hidden || target.getAttribute('aria-hidden') === 'true') return false
-  const checkVisibility = (target as HTMLElement & {
-    checkVisibility?: (options?: { checkOpacity?: boolean, checkVisibilityCSS?: boolean }) => boolean
-  }).checkVisibility
-  if (checkVisibility && !checkVisibility.call(target, { checkOpacity: true, checkVisibilityCSS: true })) return false
+  if (!target.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false
 
   const view = body.ownerDocument.defaultView
   for (let current: HTMLElement | null = target; current; current = current.parentElement) {
@@ -112,14 +110,14 @@ function isVisible(target: HTMLElement, body: HTMLElement): boolean {
 
 function visibleCandidates(body: HTMLElement, id: FrameId): HTMLElement[] {
   return Array.from(body.querySelectorAll<HTMLElement>(SELECTORS[id]))
-    .filter((target) => isVisible(target, body))
+    .filter(target => isVisible(target, body))
 }
 
 function hasAccessibleName(button: HTMLElement): boolean {
   return Boolean(
     button.getAttribute('aria-label')?.trim()
     || button.getAttribute('title')?.trim()
-    || button.textContent?.trim(),
+    || button.textContent.trim(),
   )
 }
 
@@ -153,9 +151,9 @@ function selectTargets(body: HTMLElement): Map<FrameId, HTMLElement[]> {
   const menus = visibleCandidates(body, 'menu')
   const reserved = [...composer, ...dialogs, ...menus]
   const panelCandidates = visibleCandidates(body, 'panel')
-    .filter((panel) => reserved.every((target) => !related(panel, target)))
-  const panels = panelCandidates.filter((panel) => (
-    panelCandidates.every((candidate) => candidate === panel || !candidate.contains(panel))
+    .filter(panel => reserved.every(target => !related(panel, target)))
+  const panels = panelCandidates.filter(panel => (
+    panelCandidates.every(candidate => candidate === panel || !candidate.contains(panel))
   ))
   const primaryButtons = visibleCandidates(body, 'primaryButton').filter(hasAccessibleName)
 
@@ -168,6 +166,11 @@ function selectTargets(body: HTMLElement): Map<FrameId, HTMLElement[]> {
   return result
 }
 
+/**
+ * Creates frame decoration for a host root.
+ * @param body Host root observed for frame targets.
+ * @returns Controller for synchronization, color mode, and disposal.
+ */
 export function createFrameController(body: HTMLElement): FrameController {
   let disposed = false
   let frame: number | undefined
@@ -240,7 +243,7 @@ export function createFrameController(body: HTMLElement): FrameController {
 
   const requestFrame = (callback: FrameRequestCallback): number => {
     if (typeof view.requestAnimationFrame === 'function') return view.requestAnimationFrame(callback)
-    return view.setTimeout(() => callback(performance.now()), 0)
+    return view.setTimeout(() =>{  callback(performance.now()) }, 0)
   }
   const cancelFrame = (handle: number): void => {
     if (typeof view.cancelAnimationFrame === 'function') view.cancelAnimationFrame(handle)

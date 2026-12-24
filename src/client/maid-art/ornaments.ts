@@ -1,6 +1,7 @@
 import { ORNAMENT_ART, type OrnamentId, type OrnamentMode } from './ornament-art.generated.ts'
 import { chooseOrnaments } from './ornament-policy.ts'
 
+/** Controls ornament layout, color mode, and cleanup. */
 export interface OrnamentController {
   sync(): void
   setMode(mode: OrnamentMode): void
@@ -20,10 +21,7 @@ interface Targets {
 
 function isVisible(target: HTMLElement, body: HTMLElement): boolean {
   if (target.hidden || target.getAttribute('aria-hidden') === 'true') return false
-  const checkVisibility = (target as HTMLElement & {
-    checkVisibility?: (options?: { checkOpacity?: boolean, checkVisibilityCSS?: boolean }) => boolean
-  }).checkVisibility
-  if (checkVisibility && !checkVisibility.call(target, { checkOpacity: true, checkVisibilityCSS: true })) return false
+  if (!target.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false
 
   const view = body.ownerDocument.defaultView
   for (let current: HTMLElement | null = target; current; current = current.parentElement) {
@@ -35,8 +33,8 @@ function isVisible(target: HTMLElement, body: HTMLElement): boolean {
   return true
 }
 
-function visibleTarget<T extends HTMLElement>(body: HTMLElement, selector: string): T | null {
-  const target = body.querySelector<T>(selector)
+function visibleTarget(body: HTMLElement, selector: string): HTMLElement | null {
+  const target = body.querySelector<HTMLElement>(selector)
   return target && isVisible(target, body) ? target : null
 }
 
@@ -45,7 +43,7 @@ function workspaceLabelForTree(tree: HTMLElement | null, body: HTMLElement): HTM
   for (let current: HTMLElement | null = tree; current && current !== body; current = current.parentElement) {
     const header = current.previousElementSibling
     if (!(header instanceof HTMLElement) || !isVisible(header, body)) continue
-    const label = Array.from(header.querySelectorAll<HTMLElement>('span')).find((candidate) => isVisible(candidate, body))
+    const label = Array.from(header.querySelectorAll<HTMLElement>('span')).find(candidate => isVisible(candidate, body))
     return label ?? header
   }
   return null
@@ -83,7 +81,7 @@ function hasComposerContent(composer: HTMLElement | null): boolean {
   if (composer instanceof HTMLInputElement || composer instanceof HTMLTextAreaElement) {
     return composer.value.trim().length > 0
   }
-  return (composer.textContent ?? '').trim().length > 0
+  return composer.textContent.trim().length > 0
 }
 
 function targetFor(id: OrnamentId, targets: Targets): HTMLElement | null {
@@ -99,6 +97,12 @@ function targetFor(id: OrnamentId, targets: Targets): HTMLElement | null {
   }
 }
 
+/**
+ * Creates and mounts ornament decoration for a host root.
+ * @param body Host root receiving the ornament layer.
+ * @param options Initial responsive layout options.
+ * @returns Controller for layout, color mode, and disposal.
+ */
 export function createOrnamentController(body: HTMLElement, options: { wide: boolean }): OrnamentController {
   let wide = options.wide
   let mode: OrnamentMode = 'light'
@@ -114,7 +118,7 @@ export function createOrnamentController(body: HTMLElement, options: { wide: boo
 
   const resizeObserver = typeof ResizeObserver === 'undefined'
     ? undefined
-    : new ResizeObserver(() => schedule())
+    : new ResizeObserver(() =>{  schedule() })
 
   const clearTargetMarkers = () => {
     body.querySelectorAll<HTMLElement>('[data-dsh-ornament-target]').forEach((target) => {
@@ -171,7 +175,7 @@ export function createOrnamentController(body: HTMLElement, options: { wide: boo
 
   const requestFrame = (callback: FrameRequestCallback): number => {
     if (typeof window.requestAnimationFrame === 'function') return window.requestAnimationFrame(callback)
-    return window.setTimeout(() => callback(performance.now()), 0)
+    return window.setTimeout(() =>{  callback(performance.now()) }, 0)
   }
   const cancelFrame = (handle: number) => {
     if (typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(handle)
@@ -186,7 +190,7 @@ export function createOrnamentController(body: HTMLElement, options: { wide: boo
   }
 
   const mutationObserver = new MutationObserver((mutations) => {
-    if (mutations.every((mutation) => layer.contains(mutation.target))) return
+    if (mutations.every(mutation => layer.contains(mutation.target))) return
     schedule()
   })
   mutationObserver.observe(body, {
@@ -198,7 +202,7 @@ export function createOrnamentController(body: HTMLElement, options: { wide: boo
   })
 
   const eventTypes = ['focusin', 'focusout', 'input', 'transitionend'] as const
-  eventTypes.forEach((type) => body.addEventListener(type, schedule))
+  eventTypes.forEach((type) =>{  body.addEventListener(type, schedule) })
   window.addEventListener('scroll', schedule, true)
   window.addEventListener('resize', schedule)
 
@@ -218,7 +222,7 @@ export function createOrnamentController(body: HTMLElement, options: { wide: boo
       if (frame != null) cancelFrame(frame)
       mutationObserver.disconnect()
       resizeObserver?.disconnect()
-      eventTypes.forEach((type) => body.removeEventListener(type, schedule))
+      eventTypes.forEach((type) =>{  body.removeEventListener(type, schedule) })
       window.removeEventListener('scroll', schedule, true)
       window.removeEventListener('resize', schedule)
       clearTargetMarkers()

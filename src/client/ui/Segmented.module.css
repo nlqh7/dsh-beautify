@@ -1,53 +1,74 @@
-/* Segmented picker: evenly split cells in a hairline frame; the active cell is
-   an inset rounded block carrying the business tint, hover answers with the
-   interactive wash. */
+/* Match the shared segmented control while using single-choice radio semantics. */
 .segmented {
-  display: flex;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 9px;
-  overflow: hidden;
-  padding: 2px;
+  box-sizing: border-box;
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 2px;
-  background: var(--dsw-alias-bg-layer-2);
-}
-
-.seg {
-  flex: 1;
-  min-width: 0;
-  height: 26px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.seg:hover {
+  width: 100%;
+  padding: 4px;
+  border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.indicator {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc((100% - 8px - 2px * (var(--dsh-segment-count) - 1)) / var(--dsh-segment-count));
+  height: calc(100% - 8px);
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-elevation-soft);
+  transform: translateX(calc(var(--dsh-segment-index) * (100% + 2px)));
+  transition: transform 160ms ease;
+  pointer-events: none;
+}
+
+.tab {
+  box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.tab[aria-checked='true'] {
   color: var(--dsw-alias-label-primary);
 }
 
-/* Keyboards need their own ring: this cell used to get one only by accident,
-   from the global `:focus-visible` that Button.module.css leaked (see its
-   comment). That rule is gone, and an OUTSET ring here would be clipped by the
-   frame's `overflow: hidden`, so the ring is inset against the business tint. */
-.seg:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+@media (hover: hover) {
+  .tab:hover:not(:disabled) {
+    color: var(--dsw-alias-label-primary);
+  }
 }
 
-.active {
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
-  font-weight: 500;
-  box-shadow: inset 0 0 0 1px var(--dsw-alias-state-business-primary);
+.tab:disabled {
+  cursor: default;
+  opacity: 0.4;
 }
 
-.active:hover {
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
+.tab:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indicator,
+  .tab {
+    transition: none;
+  }
 }

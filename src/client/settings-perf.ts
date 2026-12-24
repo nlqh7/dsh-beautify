@@ -30,9 +30,9 @@ const SETTINGS_PERF_CSS = `
    frame re-blurs the whole stack. The modal covers the app anyway, so drop
    every glass blur while it is open — the backdrop stays visible (just not
    frosted), and scrolling collapses to cheap layers. */
-[data-dsh-settings-perf] body:has([role="dialog"][aria-modal="true"])[data-dsh-maid-atelier] *,
-[data-dsh-settings-perf] body:has([role="dialog"][aria-modal="true"])[data-dsh-maid-atelier] *::before,
-[data-dsh-settings-perf] body:has([role="dialog"][aria-modal="true"])[data-dsh-maid-atelier] *::after {
+html[data-dsh-settings-perf]:not([data-dsh-liquid-glass]) body:has([role="dialog"][aria-modal="true"])[data-dsh-maid-atelier] *,
+html[data-dsh-settings-perf]:not([data-dsh-liquid-glass]) body:has([role="dialog"][aria-modal="true"])[data-dsh-maid-atelier] *::before,
+html[data-dsh-settings-perf]:not([data-dsh-liquid-glass]) body:has([role="dialog"][aria-modal="true"])[data-dsh-maid-atelier] *::after {
   backdrop-filter: none !important;
 }
 
@@ -53,13 +53,13 @@ const SETTINGS_PERF_CSS = `
    the host's appearance decides. Before that marker existed, maid-atelier under
    a dark host was pinned to the near-white panel (#f6f8fd) because its
    colorScheme is light, and the modal was unreadably bright. */
-[data-dsh-settings-perf] body:has([role="dialog"][aria-modal="true"])[data-dsh-skin-mode="dark"] [role="dialog"][aria-modal="true"],
-[data-dsh-settings-perf] body:has([role="dialog"][aria-modal="true"])[data-dsh-skin-adaptive][data-ds-dark-theme] [role="dialog"][aria-modal="true"],
-[data-dsh-settings-perf] body:has([role="dialog"][aria-modal="true"])[data-ds-dark-theme]:not([data-dsh-skin-mode="light"]) [role="dialog"][aria-modal="true"] {
+html[data-dsh-settings-perf]:not([data-dsh-liquid-glass]) body:has([role="dialog"][aria-modal="true"])[data-dsh-skin-mode="dark"] [role="dialog"][aria-modal="true"],
+html[data-dsh-settings-perf]:not([data-dsh-liquid-glass]) body:has([role="dialog"][aria-modal="true"])[data-dsh-skin-adaptive][data-ds-dark-theme] [role="dialog"][aria-modal="true"],
+html[data-dsh-settings-perf]:not([data-dsh-liquid-glass]) body:has([role="dialog"][aria-modal="true"])[data-ds-dark-theme]:not([data-dsh-skin-mode="light"]) [role="dialog"][aria-modal="true"] {
   --dsw-alias-bg-base: var(--dsh-settings-surface-dark, #10172b) !important;
   --dsw-alias-bg-layer-2: var(--dsh-settings-surface-dark, #10172b) !important;
 }
-[data-dsh-settings-perf] body:has([role="dialog"][aria-modal="true"]) [role="dialog"][aria-modal="true"] {
+html[data-dsh-settings-perf]:not([data-dsh-liquid-glass]) body:has([role="dialog"][aria-modal="true"]) [role="dialog"][aria-modal="true"] {
   --dsw-alias-bg-base: var(--dsh-settings-surface-light, #f6f8fd) !important;
   --dsw-alias-bg-layer-2: var(--dsh-settings-surface-light, #f6f8fd) !important;
 }
@@ -69,7 +69,7 @@ const SETTINGS_PERF_CSS = `
    semi-transparent mask, Chromium re-composites those large textures while
    the list scrolls, which janks long lists; the stage is invisible behind the
    modal anyway, so removing it is visually lossless. */
-[data-dsh-settings-perf] body:has([role="dialog"][aria-modal="true"]) [data-skin-chrome="character-stage"] {
+html[data-dsh-settings-perf]:not([data-dsh-liquid-glass]) body:has([role="dialog"][aria-modal="true"]) [data-skin-chrome="character-stage"] {
   display: none !important;
 }
 
@@ -98,8 +98,8 @@ const SETTINGS_PERF_CSS = `
 `
 
 /**
- * Install the settings-surface performance overrides. Idempotent; returns a
- * dispose function that removes the marker and the injected sheet.
+ * Install the settings-surface performance overrides. Idempotent.
+ * @returns Cleanup function that removes the marker and injected sheet.
  */
 export function initSettingsPerf(): () => void {
   const root = document.documentElement

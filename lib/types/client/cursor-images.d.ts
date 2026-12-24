@@ -1,16 +1,20 @@
-/** One cursor state: its 48px PNG data URI and the pointer hot spot (px, from the image top-left). */
+/** Cursor artwork and pointer hot spot in a 48px coordinate space. */
 export interface CursorState {
-    /** The 48px transparent PNG as a data URI. */
+    /** Transparent artwork as a data URI. */
     image: string;
     /** Hot spot x, px from the image left edge. */
     hotX: number;
     /** Hot spot y, px from the image top edge. */
     hotY: number;
 }
-/** Cursor skin id; `whale` is the built-in, `custom` is user-authored. */
-export type CursorSkinId = 'whale' | 'custom';
-/** Every custom cursor state keyed by its trigger (the built-in whale skin). */
+/** Built-in or user-authored cursor artwork. */
+export type CursorSkinId = 'whale' | 'whale-classic' | 'minimal' | 'custom';
+/** Artwork used when no cursor preference has been stored. */
+export declare const DEFAULT_CURSOR_SKIN: CursorSkinId;
+/** Built-in whale cursor states with generated 48px PNG artwork. */
 export declare const CURSOR_STATES: Record<string, CursorState>;
+/** Archived arrow-badge whale cursor states (v1). */
+export declare const CLASSIC_WHALE_CURSOR_STATES: Record<string, CursorState>;
 /**
  * User-authored cursor skin. The shipped art is the built-in whale sprite:
  * states the user has not uploaded keep rendering the whale (an invalid
@@ -31,10 +35,20 @@ export declare const CURSOR_UPLOAD_STATES: ReadonlyArray<{
 }>;
 /** User-uploaded cursor images persisted in localStorage (state id -> data URL). */
 export type CursorUploads = Partial<Record<string, string>>;
-/** Read uploaded cursor images, tolerating missing or malformed storage. */
+/**
+ * Read uploaded cursor images, tolerating missing or malformed storage.
+ * @returns validated image data URLs keyed by cursor state.
+ */
 export declare function readCursorUploads(): CursorUploads;
-/** Persist uploaded cursor images. */
+/**
+ * Persist uploaded cursor images.
+ * @param uploads - image data URLs keyed by cursor state.
+ */
 export declare function writeCursorUploads(uploads: CursorUploads): void;
-/** Resolve a skin by id, falling back to the built-in whale skin. */
+/**
+ * Resolve a skin by id, falling back to the built-in whale skin.
+ * @param id - selected cursor skin id, or undefined for the default.
+ * @returns cursor artwork and styling keyed by cursor state.
+ */
 export declare function cursorSkinFor(id: string | undefined): Record<string, CursorState>;
 //# sourceMappingURL=cursor-images.d.ts.map

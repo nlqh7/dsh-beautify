@@ -2,47 +2,21 @@
 /** Scoped stylesheet: only matches while body[data-dsh-maid-atelier] is set. */
 
 /**
- * The stock settings trigger as rendered by `ui-settings-general`.
+ * The stock settings trigger rendered by `ui-settings-general`.
  *
- * alpha.2 wraps the trigger button in a `div.triggerRow`, so the direct-child
- * combinator this skin used through rc.8
- * (`[data-slot='sidebar.settings'] > :is(button, [role='button'])`) quietly
- * stopped matching after the upgrade — the button is a grandchild now. Every
- * settings-open behaviour keyed off that selector died with it:
- * `data-maid-settings-open` was never projected, the `:has()` promotion of the
- * sidebar content root never fired, and the composer demote rule never
- * applied, so the chat composer stayed painted above the settings panel.
+ * The descendant combinator reaches through the trigger's wrapper row. The
+ * `settings.section` exclusion prevents contributed settings buttons from
+ * receiving the trigger's frame. This selector also runs inside `:has()`, so
+ * it must not contain another `:has()`: nested `:has()` is invalid.
  *
- * A descendant combinator reaches the button through either shell. The
- * original note here claimed `aria-haspopup="dialog"` was enough to keep the
- * match unique among the slot's descendants; **that is no longer true.**
- * SettingsPanel is mounted *inside* this same sidebar subtree, and the
- * beautify appearance panel contributes two more `aria-haspopup="dialog"`
- * buttons (its 壁纸主题 / 壁纸引擎 rows open modal pickers). Both were being
- * styled as framed triggers, which paints them with the border-image art —
- * `border-image-slice: 0 220 0 220 fill` fills the middle too, so the row
- * reads as a solid navy band with cream serif text while its own
- * `background-color` stays transparent (that is why the leak is invisible to
- * a "is the background set?" check: measured `rgba(0,0,0,0)` + a webp
- * border-image). The row also lost its own hover fill and took a 50px
- * min-height plus 34px border columns.
- *
- * `settings.section` is the host-owned slot every contributed panel renders
- * into (`ui-settings/contract/slots.ts`, kind `list`), and the trigger is not
- * inside it — so excluding that subtree pins the match back to the real
- * trigger and keeps any future plugin section out of the frame.
- *
- * Do NOT instead write `:has([data-slot='settings.trigger'])` here: this
- * constant is consumed inside another `:has()` (the settings-open promotion of
- * the sidebar content root below), and Chrome rejects nested `:has()`
- * outright — `:has(a:has(b))` throws "is not a valid selector", which would
- * silently drop that whole promotion rule.
- *
- * Exported so `maid-atelier-skin.ts` projects state from exactly the selector
- * this stylesheet styles — the two had already drifted apart once.
+ * `maid-atelier-skin.ts` uses the same selector for settings-open state.
  */
 export const SETTINGS_TRIGGER_SELECTOR
   = "[data-slot='sidebar.settings'] :is(button, [role='button'])[aria-haspopup='dialog']:not([data-slot='settings.section'] *)"
+
+/** Account launcher contributed through the same footer slot as the stock settings trigger. */
+const ACCOUNT_MENU_TRIGGER_SELECTOR
+  = "[data-slot='sidebar.settings'] button[aria-haspopup='menu']"
 
 /**
  * 宿主那颗设置弹窗本体（`.panel`），用来挂只属于它的**装饰**。
@@ -95,8 +69,9 @@ export const SETTINGS_DIALOG_SELECTOR_DARK
  * `probe-picker-token-bleed` 的宿主阳性对照会立刻报警）。
  */
 export const PLUGIN_OWNED_EXCLUDE
-  = ":not([data-dshw-surface], [data-dshw-surface] *)"
+  = ':not([data-dshw-surface], [data-dshw-surface] *)'
 
+/** Styles for the atelier layout, generated artwork, and interaction states. */
 export const MAID_ATELIER_CSS = `/* Deep-sea maid atelier: a self-contained presentation layer over the stock
    web GUI. The generated palace and character layers are applied separately
    by client/index.ts; this file owns their composition and state motion. */
@@ -382,37 +357,46 @@ body[data-dsh-maid-atelier] [id='root'] {
   background: transparent;
 }
 
-/* The shell overlay slot hosts floating panels (file browser etc.); with the
-   character stage raised above the app root (z-index 3), keep any overlay
-   panel above the maids so it stays clickable and visible. */
+/* Floating panels stay above the conversation-owned artwork. */
 body[data-dsh-maid-atelier] [data-shell-overlay] {
   z-index: 1000;
 }
 
-/* High-resolution characters remain independent from the palace so viewport
-   and conversation changes never resample the architecture behind them. The
-   stage sits above the app root so the maids stay visible over the
-   conversation; jank from this layer was eliminated by disabling the theme's
-   glass backdrop-filters while the settings modal is open, so the elevated
-   stage no longer costs per-frame composites there. */
+/* The palace and characters live inside the conversation column, so side and
+   bottom panels resize the artwork with the chat instead of leaving it fixed
+   to the viewport. The stage is the first child; positioned conversation
+   content paints after it without creating another stacking context. */
 body[data-dsh-maid-atelier] [data-skin-chrome='character-stage'] {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
   contain: strict;
+  background: var(--maid-palace-art) center bottom / cover no-repeat;
+}
+
+body[data-dsh-maid-atelier] [class*='centerCol'] {
+  position: relative;
+}
+
+body[data-dsh-maid-atelier] [class*='centerCol']
+  :is([data-phase='hero'], [data-phase='active'], [data-phase='settling']) {
+  position: relative;
+  /* The stage owns the palace; the semantic content layer must not repaint it
+     over the characters. Message and composer surfaces keep their own wash. */
+  background: transparent;
 }
 
 body[data-dsh-maid-atelier] [data-maid-character] {
   position: absolute;
   display: block;
-  z-index: 4;
+  z-index: 1;
   width: auto;
   max-width: none;
   object-fit: contain;
   object-position: center bottom;
-  filter: none;
+  filter: drop-shadow(0 20px 24px rgba(27, 44, 91, 0.14));
   transition:
     translate 620ms cubic-bezier(0.22, 0.78, 0.2, 1),
     bottom 620ms cubic-bezier(0.22, 0.78, 0.2, 1),
@@ -421,17 +405,15 @@ body[data-dsh-maid-atelier] [data-maid-character] {
 }
 
 body[data-dsh-maid-atelier] [data-maid-character='left'] {
-  bottom: clamp(-34px, -2.4vh, -12px);
-  left: 0;
-  translate: calc(var(--maid-sidebar-width) + clamp(8px, 1.3vw, 24px)) 0;
-  height: clamp(560px, 96vh, 1180px);
+  bottom: 0;
+  left: clamp(8px, 1.5%, 24px);
+  height: 96%;
 }
 
 body[data-dsh-maid-atelier] [data-maid-character='right'] {
-  right: 0;
-  translate: clamp(-8px, -0.2vw, 0px) 0;
-  bottom: clamp(-26px, -1.8vh, -8px);
-  height: clamp(540px, 92vh, 1120px);
+  right: clamp(8px, 1.5%, 24px);
+  bottom: 0;
+  height: 92%;
 }
 
 body[data-dsh-maid-atelier][data-ds-dark-theme] [data-maid-character] {
@@ -441,86 +423,48 @@ body[data-dsh-maid-atelier][data-ds-dark-theme] [data-maid-character] {
     drop-shadow(0 22px 28px rgba(0, 0, 0, 0.3));
 }
 
-/* Chat alone retreats the two figures toward the edges. Inspection views do
-   not expose data-chat-flow, so Trajectory and similar canvases stay put. */
-body[data-dsh-maid-atelier][data-maid-chat-active]
+body[data-dsh-maid-atelier][data-maid-conversation-active]
   [data-maid-character='left'] {
-  translate: calc(var(--maid-sidebar-width) + clamp(8px, 1.3vw, 24px)) 0;
-  bottom: clamp(-24px, -1.5vh, -8px);
-  height: clamp(420px, 64vh, 760px);
+  height: 64%;
   opacity: 0.9;
 }
 
-body[data-dsh-maid-atelier][data-maid-chat-active]
+body[data-dsh-maid-atelier][data-maid-conversation-active]
   [data-maid-character='right'] {
-  translate: clamp(-8px, -0.5vw, 0px) 0;
-  bottom: clamp(-24px, -1.5vh, -8px);
-  height: clamp(420px, 62vh, 730px);
+  height: 62%;
   opacity: 0.9;
 }
 
 @media (max-width: 1080px) {
-  body[data-dsh-maid-atelier]:not([data-maid-chat-active])
-    [data-maid-character='left'] {
-    translate: var(--maid-sidebar-width) 0;
-  }
-
-  body[data-dsh-maid-atelier]:not([data-maid-chat-active])
-    [data-maid-character='right'] {
-    translate: 0;
-  }
-
   body[data-dsh-maid-atelier] [data-maid-character] {
     opacity: 0.74;
   }
 }
 
 @media (max-width: 700px) {
-  body[data-dsh-maid-atelier][data-maid-chat-active]
+  body[data-dsh-maid-atelier][data-maid-conversation-active]
     [data-maid-character='left'] {
-    translate: var(--maid-sidebar-width) 0;
-    height: clamp(300px, 46vh, 410px);
+    height: 46%;
   }
 
-  body[data-dsh-maid-atelier][data-maid-chat-active]
+  body[data-dsh-maid-atelier][data-maid-conversation-active]
     [data-maid-character='right'] {
-    translate: 0;
-    height: clamp(300px, 44vh, 390px);
+    height: 44%;
   }
 }
 
-/* dsh-better-sidebar ports a right workbench onto document.body. While its
-   right panel is open, pull the right maid left of the panel so the artwork
-   is not hidden behind the fixed workbench. The skin projects that state
-   without a root :has(), so terminal row writes stay locally invalidated. */
-body[data-dsh-maid-atelier][data-maid-better-sidebar-open]
-  [data-maid-character='right'] {
-  translate: clamp(-460px, -24vw, -320px) 0;
-}
-
-body[data-dsh-maid-atelier][data-maid-better-sidebar-open][data-maid-chat-active]
-  [data-maid-character='right'] {
-  translate: clamp(-460px, -24vw, -320px) 0;
-  height: clamp(360px, 56vh, 680px);
-  opacity: 0.86;
-}
-
-/* On narrow viewports better-sidebar becomes a full-width drawer; hide the
-   right maid instead of pushing it past the left edge. */
-@media (max-width: 700px) {
-  body[data-dsh-maid-atelier][data-maid-better-sidebar-open]
-    [data-maid-character='right'] {
-    translate: 0;
-    opacity: 0;
+@media (max-width: 700px) and (orientation: portrait) {
+  body[data-dsh-maid-atelier]:not([data-maid-conversation-active])
+    [data-maid-character] {
+    height: 62%;
+    opacity: 0.66;
   }
 }
 
-/* A continuously changing viewport gives layout transitions a new destination
-   every frame. Follow the resize directly, then restore state-change motion. */
+/* Follow continuous layout changes directly, then restore state-change motion. */
 body[data-dsh-maid-atelier][data-maid-viewport-resizing]
   [data-maid-character] {
   transition: none;
-  filter: none;
 }
 
 /* Chromium rejects failIfMajorPerformanceCaveat when it would fall back to a
@@ -531,14 +475,12 @@ body[data-dsh-maid-atelier][data-maid-low-power]
   transition: opacity 180ms ease;
 }
 
-/* The top curtain belongs to the main pane, not to the sidebar. Its two
-   independently translated layers let the landing ornament leave upward
-   while the lace-free workspace band drops in from above. */
+/* The top curtain belongs to the conversation column and paints below its
+   semantic header. The landing lace and workspace band move independently. */
 body[data-dsh-maid-atelier] [data-skin-chrome='top-trim'] {
-  position: fixed;
+  position: absolute;
   inset: 0 0 auto 0;
-  translate: var(--maid-sidebar-width) 0;
-  z-index: 20;
+  z-index: 1;
   height: 76px;
   overflow: hidden;
   pointer-events: none;
@@ -587,7 +529,7 @@ body[data-dsh-maid-atelier] [data-skin-trim-layer='landing']::after {
   position: absolute;
   /* ConversationRoot reserves DSH's stable 8px scrollbar gutter. Center the
      ornaments on that content box, the same axis as the title and composer. */
-  left: calc((100% - var(--maid-sidebar-width) - 8px) / 2);
+  left: calc((100% - 8px) / 2);
   top: -1px;
   width: 80px;
   height: 42px;
@@ -596,24 +538,26 @@ body[data-dsh-maid-atelier] [data-skin-trim-layer='landing']::after {
   filter: drop-shadow(0 3px 6px rgba(4, 11, 35, 0.32));
 }
 
-/* The bottom band repeats at its native height while the center crest remains
-   an independent fixed-size layer. Resizing the sidebar therefore changes the
-   main-pane span without scaling either raster ornament. */
+/* The bottom band and crest use the conversation column as their containing
+   block. Retracting the band also fades it out of the active conversation. */
 body[data-dsh-maid-atelier] [data-skin-chrome='bottom-trim'] {
-  position: fixed;
+  position: absolute;
   inset: auto 0 0 0;
-  translate: var(--maid-sidebar-width) 0;
   transform: translateY(0);
-  z-index: 19;
+  opacity: 1;
+  z-index: 1;
   height: 60px;
   pointer-events: none;
   background: var(--maid-bottom-trim-art) left bottom / auto 30px repeat-x;
   contain: paint;
-  transition: transform 520ms cubic-bezier(0.22, 0.78, 0.2, 1);
+  transition:
+    transform 520ms cubic-bezier(0.22, 0.78, 0.2, 1),
+    opacity 160ms ease-out;
 }
 
 body[data-dsh-maid-atelier][data-maid-conversation-active] [data-skin-chrome='bottom-trim'] {
   transform: translateY(100%);
+  opacity: 0;
 }
 
 body[data-dsh-maid-atelier][data-maid-composer-motion]
@@ -621,11 +565,16 @@ body[data-dsh-maid-atelier][data-maid-composer-motion]
   will-change: transform;
 }
 
+/* A translated band must not make the whole conversation column scrollable. */
+body[data-dsh-maid-atelier] :has(> [data-skin-chrome='bottom-trim']) {
+  overflow: clip;
+}
+
 body[data-dsh-maid-atelier] [data-skin-chrome='bottom-trim']::after {
   content: '';
   position: absolute;
   bottom: 0;
-  left: calc((100% - var(--maid-sidebar-width) - 8px) / 2);
+  left: calc((100% - 8px) / 2);
   width: 94px;
   height: 54px;
   transform: translateX(-50%);
@@ -633,13 +582,13 @@ body[data-dsh-maid-atelier] [data-skin-chrome='bottom-trim']::after {
   filter: drop-shadow(0 3px 6px rgba(4, 11, 35, 0.34));
 }
 
-/* pointer-events does not affect painting order. Keep the semantic workspace
-   header above the fixed decorative layer so its controls remain visible. */
+/* Do not retain a transform after the header entrance: a retained identity
+   transform would still capture fixed descendant menus and tooltips. */
 body[data-dsh-maid-atelier] header:has([role='tablist']) {
   position: relative;
   z-index: 21;
   border-bottom: 0;
-  animation: maidAtelierWorkspaceHeaderEnter 320ms 110ms both;
+  animation: maidAtelierWorkspaceHeaderEnter 320ms 110ms backwards;
 }
 
 @keyframes maidAtelierWorkspaceHeaderEnter {
@@ -650,7 +599,7 @@ body[data-dsh-maid-atelier] header:has([role='tablist']) {
 
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -905,18 +854,13 @@ body[data-dsh-maid-atelier] :is([data-pane='conversation'], [class*='centerCol']
   background: transparent;
 }
 
-/* 右栏必须自带底色，否则女仆立绘会从面板背后透出来。
-   右栏面板的底色来自 SidebarRight 的 [data-sidebar-right-panel]（模块类 .panel
-   写的是 background: var(--dsw-alias-bg-base)），而本主题把 --dsw-alias-bg-base
-   设成了 transparent（为的是让立绘在中列透出）。中列没问题——那里有
-   background: transparent 的明确规则兜着；但右栏正好落在立绘的 right: 0
-   位置，透明面板 = 面板文字直接压在立绘上，看起来就是「女仆盖住了右栏」。
-   作者原本写了 [class*='detailsCol'] 的 porcelain 底色，但 alpha.2 的列容器
-   类名是 rightbarCol（AppFrame.module.css），该选择器已失效。改用上游**写死的**
-   属性 data-sidebar-right-panel（SidebarRight.tsx 无条件输出 push/fullscreen）
-   与 data-rightbar-col，不再依赖会重命名的模块类。
-   WE 壁纸模式下不加底色，否则会挡住壁纸（该模式另有整套玻璃 token）。 */
+/* 打开的右栏必须自带底色，否则立绘会从面板背后透出；折叠时宿主仍保留
+   aria-hidden 的全尺寸面板，不能让它盖住对话立绘。
+   data-rightbar-col 与 data-sidebar-right-panel 是宿主提供的稳定属性；
+   本主题的透明背景 token 需要在右栏恢复为面板色。
+   WE 壁纸模式另有玻璃 token，不在这里加底色。 */
 body[data-dsh-maid-atelier]:not([data-we-wallpaper])
+  [class*='frame']:not([data-rightbar-collapsed])
   [data-rightbar-col] [data-sidebar-right-panel] {
   background: rgba(242, 246, 253, 0.94);
   border-left-color: rgba(197, 164, 104, 0.52);
@@ -934,6 +878,7 @@ body[data-dsh-maid-atelier]:not([data-we-wallpaper])
    在本作用域重新声明这一族（与侧栏作用域同法：descendant 上的声明直接压过
    body 的继承值），标签族一并换成浅色墨，否则深底配暗墨会更差。 */
 body[data-dsh-maid-atelier][data-ds-dark-theme]:not([data-we-wallpaper])
+  [class*='frame']:not([data-rightbar-collapsed])
   [data-rightbar-col] [data-sidebar-right-panel] {
   background: rgba(11, 23, 55, 0.94);
   --dsw-alias-bg-base: transparent;
@@ -961,20 +906,18 @@ body[data-dsh-maid-atelier][data-ds-dark-theme] :is([data-pane='details'], [clas
   background: rgba(11, 23, 55, 0.9);
 }
 
-/* Sidebar controls use porcelain and gold instead of the stock gray system. */
+/* The outer sidebar already carries the atelier frame. Keep the brand on one
+   quiet navy surface with a single hairline instead of nesting another card. */
 body[data-dsh-maid-atelier] [class*='logoRow'] {
-  min-height: 60px;
-  margin: 8px 8px 0;
-  padding: 8px 8px 10px;
-  border: 1px solid rgba(226, 207, 170, 0.72);
-  border-radius: 8px;
-  background:
-    linear-gradient(135deg, rgba(92, 119, 187, 0.26), transparent 44%),
-    linear-gradient(180deg, rgba(18, 40, 92, 0.98), rgba(7, 18, 54, 0.98));
-  box-shadow:
-    inset 0 0 0 2px rgba(8, 18, 51, 0.88),
-    inset 0 0 0 3px rgba(197, 164, 104, 0.2),
-    0 7px 18px rgba(2, 7, 25, 0.28);
+  height: 64px;
+  min-height: 64px;
+  margin: 0 12px;
+  padding: 10px 4px 11px;
+  border: 0;
+  border-bottom: 1px solid rgba(226, 207, 170, 0.28);
+  border-radius: 0;
+  background: linear-gradient(100deg, rgba(82, 106, 168, 0.1), transparent 72%);
+  box-shadow: none;
 }
 
 /* Reuse the product's exact 182x24 vector wordmark. Porcelain ink keeps the
@@ -983,6 +926,23 @@ body[data-dsh-maid-atelier] [class*='logoRow'] {
 body[data-dsh-maid-atelier] button[class*='brand'] {
   color: #f3e3c0;
   --dsw-alias-label-primary-inverted: #10204d;
+}
+
+body[data-dsh-maid-atelier] [class*='brandIdentity'] {
+  gap: 10px;
+}
+
+body[data-dsh-maid-atelier] [class*='localBuildTitle'] {
+  color: #f7ead1;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+body[data-dsh-maid-atelier] [class*='buildVersion'] {
+  color: #a8b5d3;
+  font-size: 9px;
+  letter-spacing: 0.02em;
 }
 
 body[data-dsh-maid-atelier] button[class*='brand'] > svg {
@@ -1007,6 +967,22 @@ body[data-dsh-maid-atelier] button[class*='brand']:is(:hover, :focus-visible) > 
 
 body[data-dsh-maid-atelier] button[class*='brand']:is(:hover, :focus-visible) > svg > rect {
   fill: #e6c77e;
+}
+
+body[data-dsh-maid-atelier]:not([data-maid-sidebar-size='rail']) [class*='logoRow'] [class*='toggle'] {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(226, 207, 170, 0.3);
+  border-radius: 50%;
+  color: #d9c18e;
+  background: rgba(82, 106, 168, 0.12);
+  box-shadow: none;
+}
+
+body[data-dsh-maid-atelier]:not([data-maid-sidebar-size='rail']) [class*='logoRow'] [class*='toggle']:is(:hover, :focus-visible) {
+  border-color: rgba(226, 207, 170, 0.58);
+  color: #fff0ce;
+  background: rgba(98, 129, 205, 0.22);
 }
 
 body[data-dsh-maid-atelier][data-maid-sidebar-size='rail'] [data-skin-chrome='sidebar-corners'] {
@@ -1175,6 +1151,84 @@ body[data-dsh-maid-atelier]
   filter: drop-shadow(0 1px 2px rgba(2, 7, 24, 0.62));
 }
 
+/* AccountMenu replaces the stock settings launcher. Keep its real More label
+   and menu behavior, but give the signed-out ellipsis a calmer settings mark
+   and the whole row the same comfortable target as the other footer action. */
+body[data-dsh-maid-atelier]
+    [data-maid-sidebar-footer]
+    ${ACCOUNT_MENU_TRIGGER_SELECTOR} {
+  box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  height: 46px;
+  min-height: 46px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid rgba(226, 207, 170, 0.42);
+  border-radius: 10px;
+  color: #f2dfba;
+  background: linear-gradient(135deg, rgba(82, 106, 168, 0.2), rgba(7, 18, 52, 0.3));
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+
+body[data-dsh-maid-atelier]
+    [data-maid-sidebar-footer]
+    ${ACCOUNT_MENU_TRIGGER_SELECTOR}:is(:hover, :focus-visible) {
+  border-color: rgba(238, 211, 158, 0.72);
+  color: #fff5df;
+  background: linear-gradient(135deg, rgba(98, 129, 205, 0.3), rgba(12, 28, 70, 0.46));
+  outline: none;
+}
+
+body[data-dsh-maid-atelier]
+    [data-maid-sidebar-footer]
+    ${ACCOUNT_MENU_TRIGGER_SELECTOR}[data-signed-out='true'] > svg {
+  display: none;
+}
+
+body[data-dsh-maid-atelier]
+    [data-maid-sidebar-footer]
+    ${ACCOUNT_MENU_TRIGGER_SELECTOR}[data-signed-out='true']::before {
+  content: '⚙︎';
+  flex: none;
+  width: 20px;
+  color: #e8c77f;
+  font-family: 'Segoe UI Symbol', sans-serif;
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1;
+  text-align: center;
+}
+
+body[data-dsh-maid-atelier]
+    [data-maid-sidebar-footer]
+    ${ACCOUNT_MENU_TRIGGER_SELECTOR} [class*='avatar'] {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(226, 207, 170, 0.42);
+}
+
+body[data-dsh-maid-atelier][data-maid-sidebar-size='rail']
+    [data-maid-sidebar-footer]
+    ${ACCOUNT_MENU_TRIGGER_SELECTOR} {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-color: rgba(225, 191, 124, 0.76);
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgba(77, 103, 169, 0.48), rgba(7, 18, 52, 0.82));
+  box-shadow: inset 0 0 0 2px rgba(5, 15, 45, 0.76);
+}
+
 body[data-dsh-maid-atelier]:is([data-maid-sidebar-size='rail'], [data-maid-sidebar-size='narrow']) button[class*='newSession'] {
   padding-inline: 0;
   border-width: 0 32px;
@@ -1203,6 +1257,87 @@ body[data-dsh-maid-atelier][data-maid-sidebar-size='rail'] button[class*='newSes
   color: #efd7a1;
   stroke-width: 1.9;
   filter: drop-shadow(0 1px 2px rgba(1, 7, 24, 0.48));
+}
+
+/* Windows Desktop reserves the caption for the sidebar toggle and, when
+   collapsed, New Session. The atelier hides the stock application menu and
+   keeps the host's compact geometry; its framed web controls must not enlarge
+   or move these caption controls. */
+html[data-windows-titlebar] body[data-dsh-maid-atelier] [data-windows-menu] {
+  display: none;
+}
+
+html[data-windows-titlebar] body[data-dsh-maid-atelier]:not([data-maid-sidebar-size='rail']) [class*='logoRow'] {
+  height: 40px;
+  min-height: 40px;
+  margin: 0 0 8px;
+  padding: 0 0 0 4px;
+  border: 0;
+  background: transparent;
+}
+
+html[data-windows-titlebar] body[data-dsh-maid-atelier]:not([data-maid-sidebar-size='rail']) [class*='brandIdentity'] {
+  gap: 8px;
+}
+
+html[data-windows-titlebar] body[data-dsh-maid-atelier] [class*='logoRow'] [class*='toggle'] {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  color: #d9c18e;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-windows-titlebar] body[data-dsh-maid-atelier] [class*='logoRow'] [class*='toggle']:is(:hover, :focus-visible) {
+  color: #fff0ce;
+  background: rgba(98, 129, 205, 0.22);
+}
+
+html[data-windows-titlebar] body[data-dsh-maid-atelier]:not([data-maid-sidebar-size='rail']) button[class*='newSession'] {
+  height: 38px;
+  min-height: 38px;
+  margin: 8px 0 12px;
+  padding: 8px 12px;
+  border: 1px solid rgba(226, 207, 170, 0.52);
+  border-image: none;
+  border-radius: 12px;
+  color: #152246;
+  background: rgba(247, 238, 220, 0.96);
+  box-shadow: 0 1px 2px rgba(2, 8, 28, 0.12);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  filter: none;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+html[data-windows-titlebar] body[data-dsh-maid-atelier]:not([data-maid-sidebar-size='rail']) button[class*='newSession']:is(:hover, :focus-visible) {
+  border-color: rgba(238, 211, 158, 0.82);
+  background: #fff5df;
+  filter: none;
+  transform: none;
+}
+
+html[data-windows-titlebar] body[data-dsh-maid-atelier][data-maid-sidebar-size='rail'] button[class*='newSession'] {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  filter: none;
+}
+
+html[data-windows-titlebar] body[data-dsh-maid-atelier][data-maid-sidebar-size='rail'] button[class*='newSession']:is(:hover, :focus-visible) {
+  background: rgba(98, 129, 205, 0.22);
+  filter: none;
+  transform: none;
 }
 
 body[data-dsh-maid-atelier][data-maid-sidebar-size='rail']
@@ -2116,7 +2251,7 @@ body[data-dsh-maid-atelier] [data-phase='hero']
   transform: none !important;
 }
 
-body[data-dsh-maid-atelier] [data-phase='hero'] [class*='headlineText'] {
+body[data-dsh-maid-atelier] [data-phase='hero'] [class*='titleGroup'] {
   position: static !important;
   grid-column: 2;
   grid-row: 2;
@@ -2125,15 +2260,19 @@ body[data-dsh-maid-atelier] [data-phase='hero'] [class*='headlineText'] {
   letter-spacing: 0;
 }
 
+/* Keep the host's localized text intact for assistive technology while the
+   atelier presents its own product wordmark. */
+body[data-dsh-maid-atelier] [data-phase='hero'] [class*='titleGroup'] > span:first-child {
+  font-size: 0;
+}
+
+body[data-dsh-maid-atelier] [data-phase='hero'] [class*='titleGroup'] > span:first-child::before {
+  content: 'DeepSeek Harness';
+  font-size: clamp(27px, 2vw, 36px);
+}
+
 body[data-dsh-maid-atelier] [data-phase='hero'] [class*='previewBadge'] {
-  position: static !important;
-  grid-column: 3;
-  grid-row: 2;
-  align-self: center;
-  justify-self: start;
-  border-color: rgba(197, 164, 104, 0.48);
-  color: #526487;
-  background: rgba(255, 253, 248, 0.48);
+  display: none;
 }
 
 body[data-dsh-maid-atelier][data-ds-dark-theme] [data-phase='hero']
@@ -2148,7 +2287,7 @@ body[data-dsh-maid-atelier][data-ds-dark-theme] [class*='headline'] {
 }
 
 body[data-dsh-maid-atelier][data-ds-dark-theme]
-  [data-phase='hero'] [class*='headlineText'] {
+  [data-phase='hero'] [class*='titleGroup'] > span:first-child {
   color: #fffaf0;
   font-weight: 650;
   letter-spacing: 0;
@@ -2157,14 +2296,6 @@ body[data-dsh-maid-atelier][data-ds-dark-theme]
     0 1px 0 rgba(4, 11, 34, 0.96),
     0 3px 7px rgba(0, 0, 0, 0.86),
     0 0 18px rgba(255, 235, 190, 0.24);
-}
-
-body[data-dsh-maid-atelier][data-ds-dark-theme]
-  [data-phase='hero'] [class*='previewBadge'] {
-  border-color: rgba(226, 207, 170, 0.58);
-  color: #f0dfba;
-  background: rgba(7, 18, 52, 0.58);
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.28);
 }
 
 body[data-dsh-maid-atelier][data-ds-dark-theme] [class*='headline'] [class*='fish'] {
@@ -2194,55 +2325,53 @@ body[data-dsh-maid-atelier] [data-phase='active'] [data-composer-seat] {
   background: none;
 }
 
-/* Composer card: live controls sit beneath one hollow raster plate that keeps
-   the reference frame, porcelain rim, continuous lace, and bow aligned. */
+/* Composer card: live controls and attachments sit above a separate backing
+   plate, beneath the hollow decorative frame. */
 body[data-dsh-maid-atelier] [data-composer-card] {
+  position: relative;
+  z-index: 21;
   isolation: isolate;
   overflow: visible;
-  /* Preserve the upstream mirror-driven auto-grow contract. Hero and active
-     composers have different text floors; a fixed skin height creates a
-     dead band below the toolbar in both states. */
   min-height: 0;
   padding-top: 34px;
   border: 0;
   border-radius: 34px;
-  background:
+  --maid-composer-surface:
     linear-gradient(180deg, rgba(255, 254, 250, 0.88), rgba(244, 247, 253, 0.76)),
     var(--dsw-specific-input-major);
-  box-shadow: var(--maid-shadow);
+  --maid-composer-shadow: var(--maid-shadow);
+  --maid-composer-backdrop-filter: none;
+  background: transparent;
+  box-shadow: none;
 }
 
-/* Restore the generous landing-page composition without imposing its height
-   on the docked workspace composer. The hidden mirror is the one node that
-   already owns text measurement; growing it also grows the textarea and
-   backdrop, keeps the toolbar attached to the card edge, and limits the
-   transition to one layout-changing property. */
-body[data-dsh-maid-atelier] [data-input-mirror] {
+/* The resident Lexical surface owns text measurement in current DSH builds. */
+body[data-dsh-maid-atelier] [data-composer-input] {
   min-height: 0;
   transition: min-height 520ms cubic-bezier(0.22, 0.78, 0.2, 1);
 }
 
-body[data-dsh-maid-atelier] [data-phase='hero'] [data-input-mirror] {
+body[data-dsh-maid-atelier] [data-phase='hero'] [data-composer-input] {
   min-height: clamp(72px, 9vh, 118px);
 }
 
 body[data-dsh-maid-atelier] [data-phase='hero'] [data-composer-card] {
   border-radius: clamp(26px, 2vw, 34px);
-  background:
-    linear-gradient(180deg, rgba(255, 254, 250, 0.94), rgba(241, 245, 253, 0.9)),
-    rgba(255, 253, 248, 0.72);
-  box-shadow:
+  --maid-composer-surface:
+    linear-gradient(180deg, rgba(255, 254, 250, 0.54), rgba(241, 245, 253, 0.4)),
+    rgba(255, 253, 248, 0.18);
+  --maid-composer-shadow:
     0 18px 52px rgba(29, 48, 94, 0.18),
     inset 0 1px rgba(255, 255, 255, 0.76);
-  backdrop-filter: blur(8px) saturate(0.94);
+  --maid-composer-backdrop-filter: blur(2.5px) saturate(0.94);
 }
 
 body[data-dsh-maid-atelier][data-ds-dark-theme]
   [data-phase='hero'] [data-composer-card] {
-  background:
-    linear-gradient(180deg, rgba(27, 44, 84, 0.94), rgba(10, 23, 58, 0.9)),
-    rgba(13, 25, 59, 0.72);
-  backdrop-filter: blur(8px) saturate(0.88);
+  --maid-composer-surface:
+    linear-gradient(180deg, rgba(27, 44, 84, 0.62), rgba(10, 23, 58, 0.52)),
+    rgba(13, 25, 59, 0.22);
+  --maid-composer-backdrop-filter: blur(3px) saturate(0.88);
 }
 
 body[data-dsh-maid-atelier] [data-phase='hero']
@@ -2291,6 +2420,7 @@ body[data-dsh-maid-atelier] [data-phase='hero']
   width: auto;
   min-width: 0;
   max-width: 220px;
+  max-width: min(360px, 45cqw);
   height: 38px;
   padding: 0 4px 0 8px;
   border: 0;
@@ -2331,12 +2461,7 @@ body[data-dsh-maid-atelier] [data-maid-settings-backdrop-frame] {
 
 /* The settings surface is translucent by design. Demote the raster composer
    while its trigger owns the expanded dialog so the ornate input frame does
-   not visually compete with, or accept input through, the modal surface.
-   z-index needs the important flag: the block near the end of this sheet pins
-   [data-composer-card] to z-index 100 with the same flag so the maid's z=2
-   character stage cannot cover the input, and without equal weight this demote
-   was silently outranked — the composer stayed at 100 and kept painting over
-   the translucent panel. */
+   not visually compete with, or accept input through, the modal surface. */
 body[data-dsh-maid-atelier][data-maid-settings-open] [data-composer-card] {
   z-index: 0 !important;
   opacity: 0.75;
@@ -2358,23 +2483,13 @@ body[data-dsh-maid-atelier] [data-phase='hero']
 }
 
 body[data-dsh-maid-atelier] [data-phase='hero']
-  [data-composer-card]::after {
-  background: rgba(248, 250, 255, 0.2);
-}
-
-body[data-dsh-maid-atelier][data-ds-dark-theme]
-  [data-phase='hero'] [data-composer-card]::after {
-  background: rgba(13, 25, 59, 0.22);
-}
-
-body[data-dsh-maid-atelier] [data-phase='hero']
   [data-composer-card] button[class*='primary']:disabled {
   opacity: 0.78;
 }
 
 body[data-dsh-maid-atelier][data-ds-dark-theme] [data-composer-card] {
-  background: linear-gradient(180deg, rgba(25, 42, 83, 0.92), rgba(12, 25, 60, 0.9));
-  box-shadow: var(--maid-shadow), inset 0 1px rgba(255, 255, 255, 0.08);
+  --maid-composer-surface: linear-gradient(180deg, rgba(25, 42, 83, 0.92), rgba(12, 25, 60, 0.9));
+  --maid-composer-shadow: var(--maid-shadow), inset 0 1px rgba(255, 255, 255, 0.08);
 }
 
 body[data-dsh-maid-atelier] [data-composer-card]::before {
@@ -2408,33 +2523,29 @@ body[data-dsh-maid-atelier][data-maid-composer-motion='rise']
   animation: maidAtelierComposerRise 520ms cubic-bezier(0.22, 0.78, 0.2, 1) both;
 }
 
-/* Promote only the moving card, and release the layer with the one-shot body
-   marker instead of reserving compositor memory for the whole session. */
+/* Opacity would turn the animated card into a backdrop root and make its
+   backing plate sample an empty surface until the animation finished. */
 body[data-dsh-maid-atelier][data-maid-composer-motion]
   [data-composer-card] {
-  will-change: transform, opacity;
+  will-change: transform;
 }
 
 @keyframes maidAtelierComposerDock {
   from {
-    opacity: 0.94;
     transform: translateY(clamp(-240px, -26vh, -150px));
   }
 
   to {
-    opacity: 1;
     transform: none;
   }
 }
 
 @keyframes maidAtelierComposerRise {
   from {
-    opacity: 0.94;
     transform: translateY(clamp(150px, 26vh, 240px));
   }
 
   to {
-    opacity: 1;
     transform: none;
   }
 }
@@ -2442,10 +2553,13 @@ body[data-dsh-maid-atelier][data-maid-composer-motion]
 body[data-dsh-maid-atelier] [data-composer-card]::after {
   content: '';
   position: absolute;
-  inset: 0 -0.52% -2%;
-  z-index: 0;
+  inset: 4px -8px -10px;
+  z-index: -1;
   border-radius: 38px;
-  background: inherit;
+  background: var(--maid-composer-surface);
+  mask: none;
+  box-shadow: var(--maid-composer-shadow);
+  backdrop-filter: var(--maid-composer-backdrop-filter);
   pointer-events: none;
 }
 
@@ -2932,7 +3046,7 @@ body[data-dsh-maid-atelier][data-ds-dark-theme]
 }
 
 body[data-dsh-maid-atelier]:not([data-ds-dark-theme])
-  :is([data-variant], [data-chat-flow-kind='context']) [data-disclosure-row='true'] {
+  :is([data-variant], [data-chat-flow-kind='context']) [data-disclosure-row] {
   border-radius: 7px;
   background: linear-gradient(
     90deg,
@@ -2943,7 +3057,7 @@ body[data-dsh-maid-atelier]:not([data-ds-dark-theme])
 }
 
 body[data-dsh-maid-atelier][data-ds-dark-theme]
-  :is([data-variant], [data-chat-flow-kind='context']) [data-disclosure-row='true'] {
+  :is([data-variant], [data-chat-flow-kind='context']) [data-disclosure-row] {
   border-radius: 7px;
   background: linear-gradient(
     90deg,
@@ -2997,13 +3111,16 @@ body[data-dsh-maid-atelier]
   backdrop-filter: blur(12px) saturate(0.92);
 }
 
-/* Collapsed rows have no expanded container, so each row blurs its own strip.
-   \`:not([data-open='true'])\` keeps the already-covered in-card header alone. */
+/* Collapsed rows blur their own strip. DSH 0.2.1 nests the row inside a
+   disclosure header, so support both parent paths and prevent flex growth. */
 body[data-dsh-maid-atelier]
   :is(
     [data-variant] > :not([data-open='true']),
-    [data-chat-flow-kind='context'] > [data-slot='conversation.chat.node'] > :not([data-open='true'])
-  ) > [data-disclosure-row='true'] {
+    [data-chat-flow-kind='context'] > [data-slot='conversation.chat.node'] > :not([data-open='true']),
+    [data-variant] > :not([data-open='true']) > [data-disclosure-header],
+    [data-chat-flow-kind='context'] > [data-slot='conversation.chat.node'] > :not([data-open='true']) > [data-disclosure-header]
+  ) > [data-disclosure-row] {
+  flex: 0 1 auto;
   width: max-content;
   max-width: 100%;
   align-self: flex-start;
@@ -3048,8 +3165,10 @@ body[data-dsh-maid-atelier][data-ds-dark-theme] [data-variant='bash'] {
 body[data-dsh-maid-atelier]:not([data-ds-dark-theme])
   :is(
     [data-variant]:not([data-variant='think']) > [data-open='true'],
-    [data-chat-flow-kind='context'] > [data-slot='conversation.chat.node'] > [data-open='true']
-  ) > [data-disclosure-row='true'] {
+    [data-chat-flow-kind='context'] > [data-slot='conversation.chat.node'] > [data-open='true'],
+    [data-variant]:not([data-variant='think']) > [data-open='true'] > [data-disclosure-header],
+    [data-chat-flow-kind='context'] > [data-slot='conversation.chat.node'] > [data-open='true'] > [data-disclosure-header]
+  ) > [data-disclosure-row] {
   background: transparent;
   backdrop-filter: none;
 }
@@ -3057,15 +3176,21 @@ body[data-dsh-maid-atelier]:not([data-ds-dark-theme])
 body[data-dsh-maid-atelier][data-ds-dark-theme]
   :is(
     [data-variant]:not([data-variant='think']) > [data-open='true'],
-    [data-chat-flow-kind='context'] > [data-slot='conversation.chat.node'] > [data-open='true']
-  ) > [data-disclosure-row='true'] {
+    [data-chat-flow-kind='context'] > [data-slot='conversation.chat.node'] > [data-open='true'],
+    [data-variant]:not([data-variant='think']) > [data-open='true'] > [data-disclosure-header],
+    [data-chat-flow-kind='context'] > [data-slot='conversation.chat.node'] > [data-open='true'] > [data-disclosure-header]
+  ) > [data-disclosure-row] {
   background: transparent;
   backdrop-filter: none;
 }
 
 body[data-dsh-maid-atelier]:not([data-ds-dark-theme])
-  [data-variant='think'] > [data-open='true'] > [data-disclosure-row='true'] {
+  :is(
+    [data-variant='think'] > [data-open='true'],
+    [data-variant='think'] > [data-open='true'] > [data-disclosure-header]
+  ) > [data-disclosure-row] {
   display: inline-flex;
+  flex: 0 1 auto;
   width: max-content;
   max-width: 100%;
   align-self: flex-start;
@@ -3080,8 +3205,12 @@ body[data-dsh-maid-atelier]:not([data-ds-dark-theme])
 }
 
 body[data-dsh-maid-atelier][data-ds-dark-theme]
-  [data-variant='think'] > [data-open='true'] > [data-disclosure-row='true'] {
+  :is(
+    [data-variant='think'] > [data-open='true'],
+    [data-variant='think'] > [data-open='true'] > [data-disclosure-header]
+  ) > [data-disclosure-row] {
   display: inline-flex;
+  flex: 0 1 auto;
   width: max-content;
   max-width: 100%;
   align-self: flex-start;
@@ -3096,7 +3225,7 @@ body[data-dsh-maid-atelier][data-ds-dark-theme]
 }
 
 body[data-dsh-maid-atelier]:not([data-ds-dark-theme])
-  [data-variant='think'] > [data-open='true'] > [data-disclosure-row='true'] + * {
+  [data-variant='think'] > [data-open='true'] > :is([data-disclosure-row], [data-disclosure-header]) + * {
   display: inline-block;
   width: max-content;
   max-width: 100%;
@@ -3115,7 +3244,7 @@ body[data-dsh-maid-atelier]:not([data-ds-dark-theme])
 }
 
 body[data-dsh-maid-atelier][data-ds-dark-theme]
-  [data-variant='think'] > [data-open='true'] > [data-disclosure-row='true'] + * {
+  [data-variant='think'] > [data-open='true'] > :is([data-disclosure-row], [data-disclosure-header]) + * {
   display: inline-block;
   width: max-content;
   max-width: 100%;
@@ -3717,16 +3846,6 @@ body[data-dsh-maid-atelier] [data-skin-chrome='titlebar-brand'] {
   white-space: nowrap;
   pointer-events: none;
 }
-/* The top curtain is position:fixed against the viewport, so it paints over
-   the frame's own title-bar row in frameless surfaces (Web-app overlay /
-   desktop shell). Move it below that row. env() cannot be used here: the
-   CSS-modules pipeline rewrites its identifier, so the fallback always
-   wins; the skin runtime instead measures the sidebar column's rendered
-   top edge (the exact row boundary) into --maid-titlebar-height. */
-body[data-dsh-maid-atelier] [data-skin-chrome='top-trim'] {
-  top: var(--maid-titlebar-height, 0px);
-}
-
 /* Dress the official title-bar row with the sidebar navy so the sidebar
    reads as starting at the very top of the window. The strip is a vertical
    gradient, deepest where it meets the sidebar and the trim band, lightening
@@ -3787,57 +3906,10 @@ body[data-dsh-maid-atelier] [class*='titlebar'] [class*='button']:hover {
   }
 
   body[data-dsh-maid-atelier] [data-composer-card],
-  body[data-dsh-maid-atelier] [data-input-mirror] {
+  body[data-dsh-maid-atelier] [data-composer-input] {
     animation: none;
     transition: none;
   }
-}
-
-/* 非聊天视图（新会话 / 新绘画 / 轨迹等）：女仆 z-index 2 —— 高于 dsh 普通内容
-   (z-auto) 可见作背景画、低于 dsh 弹窗 portal (z≥50) 不挡弹窗；chat-active 时上游规则仍给
-   z-3（在内容前靠边显示）。pointer-events:none 已由上游设置，鼠标穿透不挡操作。 */
-body[data-dsh-maid-atelier]:not([data-maid-chat-active]) [data-skin-chrome='character-stage'] {
-  z-index: 2;
-}
-
-/* 会话内容整体画在女仆之上。
-   原实现靠 [class*='MessageRow'] [class*='card'] 与 [data-input-mirror] 单独抬起
-   消息面，但这两个选择器在 alpha.2 里都匹配不到任何元素：MessageRow 这个模块类
-   已不存在（消息行现在是 ui-chat 的 MessageItem / .bubble / .userRow），
-   data-input-mirror 也无任何代码写入（全仓 grep 只命中本文件生成的 .d.ts）。
-   结果是所有"自带背景的内容面"落到 z=2/3 的女仆立绘之下 → 立绘压住消息与工具卡。
-   2026-09-25 修正：这里原先抬的是**整条中间列**（[class*='centerCol'] { z-index: 5 }），
-   那是错的，会把女仆立绘整只盖掉（用户报"女仆还是没有"）。像素级取证
-   （.worktrees/probe-maid-paint.mjs + probe-maid-cover.mjs + diff-shots.mjs）：
-     - 隐藏 [data-skin-chrome='character-stage'] 整层，阈值>8 的整屏变化像素 = 0
-       → 立绘在盘面上 0 像素。而元素在、图 HTTP 200、computed style 全绿
-       （display/visibility/opacity/rect 全正常）——全是代理量假绿，必须用像素判；
-     - 只把 centerCol 的 z-index:5 去掉，左立绘 rect 内 43.5%、右立绘 39.2% 的像素
-       立刻出现（差异 bbox x[302..1434] y[61..869]）；
-     - 原因：centerCol 内的 [data-phase]（会话内容根节点）自己画了一份
-       "scrim 渐变 + 宫殿 webp" 背景图（和 frame 上那份是同一个 44826 字符的
-       background-image）。centerCol 一旦成为 z-index:5 的层叠上下文，这份宫殿层
-       就被整体抬到立绘（非聊天 z=2 / 聊天 z=3）之上。宫殿与消息面在同一个子树里，
-       所以"抬消息"必然连带"抬宫殿"。
-   因此改为只抬会话内容层 [data-conversation-content]：它自己的 background-image
-   是 none，宫殿在它的父节点 [data-phase] 上 —— 内容照旧盖在立绘之上，宫殿留在
-   立绘之下。实测与"只还原 centerCol 的 z-index"逐像素相同（差异 0 像素，最大 Δ=2），
-   宫殿区/侧栏区变化 0.00%。也保留 [data-conversation-scroll] 作为同一层的兜底。
-   抬升后仍低于 frame 的 overlayLayer(1000) 与侧栏弹窗，不影响弹窗层级。
-   注意：本文件整体是一个模板字符串，注释里绝不能出现未转义的反引号——那会提前
-   闭合模板串，构建报 PARSE_ERROR，而源码看起来完全正常。 */
-body[data-dsh-maid-atelier]
-  :is([data-conversation-content], [data-conversation-scroll]) {
-  position: relative;
-  z-index: 5;
-}
-
-/* 女仆 z=2 仍会盖住 dsh 底部 composerSeat / 输入区（96vh 大图的下半延伸到屏幕中下）。
-   把 dsh 可操作 UI 提升到女仆之上（z=100），女仆退居背景画但不挡用户真正需要
-   点击的输入/对话框。仅在 maid 主题启用时生效，避免影响其他主题。 */
-body[data-dsh-maid-atelier] [class*='composerSeat'],
-body[data-dsh-maid-atelier] [data-composer-card] {
-  z-index: 100 !important;
 }
 
 /* Wallpaper Engine 壁纸切换：maid 主题给 body 直接设了不透明背景色
@@ -3867,4 +3939,4 @@ body[data-dsh-maid-atelier]:has([data-plugin-panel])
   [data-maid-character] {
   display: none !important;
 }
-`;
+`

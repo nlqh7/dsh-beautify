@@ -11,6 +11,23 @@
 
 ## alpha.2 谱系
 
+### 0.6.0
+
+**适配 DSH `0.2.1-rc.3` 同步发布**（独立 tag：`v0.6.0-dsh0.2.1`，避开早期 rc.8 谱系的 `v0.6.0`）
+
+- **鲸鱼娘伙伴（`vlln/whale-girl`）**：独立集成伙伴客户端与素材，不含上游更新器与桌面伴侣；本地兼容脚本支持在经典小鲸鱼与鲸鱼娘之间无重复挂载切换，保留反应动图与 subagent 小鲸鱼并向晚加载小组件重放 subagent 标识。
+- **ASCII Sharks 主题**：引入 `stackedlol/ascii-sharks` 模拟并适配明暗模式，海洋背景延伸至左右侧栏背后，Windows 标题栏与左侧栏共享连续玻璃表面，支持 `prefers-reduced-motion` 静止。
+- **余额小鲸鱼 v0.4.2 与阿里云余额气泡修复**：同步上游 v0.4.2，修复阿里云余额提示与默认气泡效果一致。
+- **纯 CSS 液态玻璃重写并移回“外观”页**：删除 WebGL 着色器、rAF 动画循环与全局 MutationObserver；控制项移回外观设置“明暗模式”正下方，作用域限定在 `html[data-dsh-liquid-glass]`，通过 `body[data-ds-dark-theme]` 自动适配明暗模式，默认使用内置 `builtin-6` 水洼倒影壁纸，支持 `prefers-reduced-transparency: reduce` 降级与保持弹窗遮罩不模糊；点击“恢复默认”会关闭液态玻璃并恢复此前主题。
+- **三套分离的 10 态内置光标 + 自定义**：
+  - `鲸鱼`（默认）：Windows 风格异形 10 态大肥鱼光标（`128×128` WebP + `48px` PNG 回退）。
+  - `经典鲸`：归档的统一蓝色箭头徽章 10 态光标（`128×128` WebP + `48px` PNG 回退）。
+  - `轮廓`：黑曜石板 10 态矢量 SVG 光标包（`drag` 默认关闭并可按需开启）。
+  - 扩展悬停检测至 `busy`、`background`、`help`、`pen`、`summary`、ARIA 菜单/选项卡/单选/开关角色与 `[data-cursor="text"]`；修复设置页 `48 px` 右侧裁切问题。
+- **修复浅/深色切换卡死**：修复 `model-provider-watcher.ts` 在 `zustand` 实时通知中比较 Cordis 代理引用导致的重入死循环。
+- **文档与演示截图**：更新中英文 `README.md` / `README.zh.md` 与 `docs/screenshots/`（新增液态玻璃浅/深色、展开面板、四档光标切换、异形鲸鱼 10 态与轮廓 9 态演示，移除旧版 `13-appearance-light.png`），补充 `NOTICE` 第三方署名。
+- **兼容性**：移除 `prepare` 脚本，所有文本文件均无 UTF-8 BOM；`dsh.client.inject` 与 `package.json` 对齐 DSH `0.2.1-rc.3`。
+
 ### 0.5.4
 
 **WE 壁纸接入更丝滑**（挂载 / 切换 / 关闭不再是一刀切）

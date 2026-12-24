@@ -1,7 +1,7 @@
 /**
- * Deep-sea maid atelier skin (深海女仆工坊), ported from
- * @linxin666/dsh-client-ui-skin-maid-atelier (CC BY-NC-SA 4.0 — attribution
- * chain in NOTICE). Controller-style: initMaidAtelier() mounts the layered
+ * Deep-sea maid atelier skin (深海女仆工坊), integrated from
+ * Small-tailqwq/dsh-deep-whale maid-atelier 0.1.9 (MIT code; CC BY-NC-SA 4.0
+ * artwork, attribution chain in NOTICE). Controller-style: initMaidAtelier() mounts the layered
  * background, collapsible sidebar artwork, and ornamental chrome; dispose()
  * restores every skin-owned write.
  */
@@ -39,11 +39,10 @@ const SKIN_SYSTEM_CHROME_COLOR = '#0b193f'
 const MAID_ATELIER_CSS_TAG = 'dsh-beautify/maid-atelier'
 const VIEWPORT_RESIZE_SETTLE_MS = 120
 const SIDEBAR_COLUMN_SELECTOR = ":is([data-pane='sidebar'], [class*='sidebarCol'])"
-/* Shared with the stylesheet through maid-atelier-css.ts (see the constant's
-   doc comment there): the trigger sits inside a wrapper row in alpha.2. */
+const CONVERSATION_COLUMN_SELECTOR = "[class*='centerCol']"
+/* Shares the stylesheet's trigger selector so state projection and styling agree. */
 const SETTINGS_MASK_SELECTOR = "[role='presentation'] > [class*='mask']"
 const ACTIVE_CONVERSATION_SELECTOR = "[data-phase='active']"
-const ACTIVE_CHAT_SELECTOR = `${ACTIVE_CONVERSATION_SELECTOR} [data-chat-flow]`
 const WORKSPACE_SELECTOR = "header [role='tablist']"
 const BETTER_SIDEBAR_SELECTOR = '[data-dsh-better-sidebar]'
 const CORDIS_PANEL_SELECTOR = '[data-cordis-panel]'
@@ -110,9 +109,7 @@ function createBodyAttributeLease(body: HTMLElement, attribute: string, value = 
 }
 
 const PROJECTED_STATE_ATTRIBUTES = {
-  activeChat: 'data-maid-chat-active',
   activeConversation: 'data-maid-conversation-active',
-  betterSidebarOpen: 'data-maid-better-sidebar-open',
   cordisPanelOpen: 'data-maid-cordis-panel-open',
   settingsOpen: 'data-maid-settings-open',
   workspace: 'data-maid-workspace',
@@ -120,19 +117,13 @@ const PROJECTED_STATE_ATTRIBUTES = {
 
 const PROJECTED_STATE_SELECTOR = [
   ACTIVE_CONVERSATION_SELECTOR,
-  '[data-chat-flow]',
   WORKSPACE_SELECTOR,
-  BETTER_SIDEBAR_SELECTOR,
   CORDIS_PANEL_SELECTOR,
   "[data-slot='sidebar.settings']",
 ].join(', ')
 
 const BACKDROP_PROPERTIES = [
-  'background-image',
-  'background-position',
-  'background-size',
-  'background-attachment',
-  'background-repeat',
+  '--maid-palace-art',
   '--maid-sidebar-width',
   '--maid-top-trim-art',
   '--maid-bottom-trim-art',
@@ -165,6 +156,24 @@ function createCharacterStage(): HTMLDivElement {
 
   stage.append(left, right)
   return stage
+}
+
+/** Keep the palace and characters inside the chat box so panel layout moves the artwork with it. */
+function ensureChatAreaStage(stage: HTMLElement): boolean {
+  const chat = document.querySelector<HTMLElement>(CONVERSATION_COLUMN_SELECTOR)
+  if (!chat) return false
+  if (stage.parentElement !== chat) chat.prepend(stage)
+  return true
+}
+
+/** Keep ornamental curtains in the same conversation column as the character stage. */
+function ensureChatAreaChrome(...chrome: HTMLElement[]): boolean {
+  const chat = document.querySelector<HTMLElement>(CONVERSATION_COLUMN_SELECTOR)
+  if (!chat) return false
+  for (const element of chrome) {
+    if (element.parentElement !== chat) chat.append(element)
+  }
+  return true
 }
 
 function hasAcceleratedWebGL(): boolean {
@@ -296,7 +305,8 @@ function decorateWorkspaceTree(decoratedElements: Set<HTMLElement>): void {
         decoratedElements.add(sessionRow)
       })
       if (sessionRows[0]) sessionRows[0].dataset.maidSessionFirst = ''
-      if (sessionRows.at(-1)) sessionRows.at(-1)!.dataset.maidSessionLast = ''
+      const lastSessionRow = sessionRows.at(-1)
+      if (lastSessionRow) lastSessionRow.dataset.maidSessionLast = ''
 
       const containsCurrent = workspaceRow.getAttribute('aria-expanded') === 'true'
         && sessionRows.some(sessionRow => sessionRow.getAttribute('aria-selected') === 'true')
@@ -317,8 +327,8 @@ function decorateWorkspaceTree(decoratedElements: Set<HTMLElement>): void {
 }
 
 /**
- * Mount the maid-atelier layered background and chrome. Returns a controller
- * whose dispose() retracts every DOM and CSS write.
+ * Mount the maid-atelier layered background and chrome.
+ * @returns Controller that retracts every DOM and CSS write on disposal.
  */
 export function initMaidAtelier(): MaidSkinController {
   const body = document.body
@@ -336,21 +346,33 @@ export function initMaidAtelier(): MaidSkinController {
 
   const ownedNodes = new Set<Element>()
   const decoratedElements = new Set<HTMLElement>()
+  const characterStage = createCharacterStage()
+  ownedNodes.add(characterStage)
+  const topTrim = document.createElement('div')
+  topTrim.dataset.skinChrome = 'top-trim'
+  topTrim.dataset.skinOwner = SKIN_OWNER
+  topTrim.setAttribute('aria-hidden', 'true')
+  const landingTrimLayer = document.createElement('div')
+  landingTrimLayer.dataset.skinTrimLayer = 'landing'
+  const workspaceTrimLayer = document.createElement('div')
+  workspaceTrimLayer.dataset.skinTrimLayer = 'workspace'
+  topTrim.append(landingTrimLayer, workspaceTrimLayer)
+  ownedNodes.add(topTrim)
+  const bottomTrim = document.createElement('div')
+  bottomTrim.dataset.skinChrome = 'bottom-trim'
+  bottomTrim.dataset.skinOwner = SKIN_OWNER
+  bottomTrim.setAttribute('aria-hidden', 'true')
+  ownedNodes.add(bottomTrim)
   let themeColorMeta: HTMLMetaElement | null = null
   let previousThemeColor: string | undefined
-  let themeColorObserver: MutationObserver | undefined
   let observedSidebar: HTMLElement | undefined
+  let observedChatArea: HTMLElement | undefined
   let resizeObserver: ResizeObserver | undefined
   let composerPhase: 'hero' | 'active' | undefined
   let composerMotionTimer: ReturnType<typeof setTimeout> | undefined
   let viewportResizeTimer: ReturnType<typeof setTimeout> | undefined
-  let handleViewportResize: (() => void) | undefined
   let railSearchFocusFrame: number | undefined
-  let recoverRailSearchFocus: ((event: MouseEvent) => void) | undefined
   let settingsBackdropFrame: HTMLDivElement | undefined
-  let observer: MutationObserver | undefined
-  let titlebarOverlay: WindowControlsOverlayFace | undefined
-  let syncTitlebarHeight: (() => void) | undefined
 
   const dispose = (): void => {
     delete body.dataset.dshMaidAtelier
@@ -363,26 +385,24 @@ export function initMaidAtelier(): MaidSkinController {
     }
     if (composerMotionTimer !== undefined) clearTimeout(composerMotionTimer)
     if (viewportResizeTimer !== undefined) clearTimeout(viewportResizeTimer)
-    if (handleViewportResize !== undefined) window.removeEventListener('resize', handleViewportResize)
+    window.removeEventListener('resize', handleViewportResize)
     viewportResizeLease.release()
     lowPowerLease.release()
     if (railSearchFocusFrame !== undefined) cancelAnimationFrame(railSearchFocusFrame)
-    if (recoverRailSearchFocus !== undefined) {
-      document.removeEventListener('click', recoverRailSearchFocus)
-    }
-    observer?.disconnect()
+    document.removeEventListener('click', recoverRailSearchFocus)
+    observer.disconnect()
     if (observerFrame !== 0) cancelAnimationFrame(observerFrame)
     observerFrame = 0
     observerRecords = []
-    themeColorObserver?.disconnect()
-    if (titlebarOverlay !== undefined && syncTitlebarHeight !== undefined) {
+    themeColorObserver.disconnect()
+    if (titlebarOverlay !== undefined) {
       titlebarOverlay.removeEventListener('geometrychange', syncTitlebarHeight)
     }
     resizeObserver?.disconnect()
     for (const [property, value] of previous) {
       body.style.setProperty(property, value)
     }
-    ownedNodes.forEach(element => element.remove())
+    ownedNodes.forEach((element) => { element.remove() })
     decoratedElements.forEach((element) => {
       delete element.dataset.maidSidebarFooter
       delete element.dataset.maidWorkspaceGroup
@@ -407,7 +427,7 @@ export function initMaidAtelier(): MaidSkinController {
     document.head.appendChild(tag)
   }
 
-  handleViewportResize = (): void => {
+  const handleViewportResize = (): void => {
     viewportResizeLease.acquire()
     if (viewportResizeTimer !== undefined) clearTimeout(viewportResizeTimer)
     viewportResizeTimer = setTimeout(() => {
@@ -427,7 +447,7 @@ export function initMaidAtelier(): MaidSkinController {
     }
     if (meta.content !== SKIN_SYSTEM_CHROME_COLOR) meta.content = SKIN_SYSTEM_CHROME_COLOR
   }
-  themeColorObserver = new MutationObserver(syncSystemChrome)
+  const themeColorObserver = new MutationObserver(syncSystemChrome)
   themeColorObserver.observe(document.head, {
     attributes: true,
     attributeFilter: ['content'],
@@ -452,13 +472,9 @@ export function initMaidAtelier(): MaidSkinController {
     const source = body.hasAttribute('data-ds-dark-theme')
       ? MAID_ATELIER_PALACE_DARK
       : MAID_ATELIER_PALACE_LIGHT
-    body.style.setProperty('background-image', `url(${source})`)
+    body.style.setProperty('--maid-palace-art', `url(${source})`)
   }
   syncBackdrop()
-  body.style.setProperty('background-position', 'center top')
-  body.style.setProperty('background-size', 'cover')
-  body.style.setProperty('background-attachment', 'scroll')
-  body.style.setProperty('background-repeat', 'no-repeat')
 
   // 宽度联动写入独立的 <style> 规则而非 body style：CSSOM 修改不产生
   // attribute mutation，Chrome autofill 的 MutationObserver 不会逐帧触发，
@@ -468,7 +484,9 @@ export function initMaidAtelier(): MaidSkinController {
   widthSheet.dataset.skinOwner = SKIN_OWNER
   ownedNodes.add(widthSheet)
   document.head.append(widthSheet)
-  widthSheet.sheet!.insertRule('body { --maid-sidebar-width: 280px; --maid-sidebar-swag-height: 72.1px; --maid-sidebar-mascot-width: 229.6px; --maid-titlebar-height: 0px; }')
+  const sheet = widthSheet.sheet
+  if (sheet === null) throw new Error('maid-atelier sidebar stylesheet was not created')
+  sheet.insertRule('body { --maid-sidebar-width: 280px; --maid-sidebar-swag-height: 72.1px; --maid-sidebar-mascot-width: 229.6px; --maid-titlebar-height: 0px; }')
   // The official frame rules reference env(titlebar-area-height), but the
   // CSS-modules pipeline rewrites the env() identifier there too, so the
   // title-bar row silently falls back to an auto row: expanding the sidebar
@@ -481,19 +499,21 @@ export function initMaidAtelier(): MaidSkinController {
   // orphan the widthRule reference; append explicitly so cssRules[0] stays
   // the body variable rule.
   const appendRule = (rule: string): void => {
-    widthSheet.sheet!.insertRule(rule, widthSheet.sheet!.cssRules.length)
+    sheet.insertRule(rule, sheet.cssRules.length)
   }
   appendRule('body[data-dsh-maid-atelier] [class*="frame"][data-wco] { grid-template-rows: env(titlebar-area-height, 40px) 1fr; }')
   appendRule('body[data-dsh-maid-atelier] [class*="frame"][data-desktop] { grid-template-rows: 32px 1fr; }')
   appendRule('body[data-dsh-maid-atelier] [class*="frame"] [class*="handle"] { top: var(--maid-titlebar-height, 0px); }')
 
-  const widthRule = widthSheet.sheet!.cssRules[0] as CSSStyleRule
+  const firstRule = sheet.cssRules[0]
+  if (!(firstRule instanceof CSSStyleRule)) throw new Error('maid-atelier sidebar rule is not a style rule')
+  const widthRule = firstRule
   // The curtain is position:fixed, so it needs the viewport-space top of
   // the frame's title-bar row. Measuring the sidebar column (the row below
   // it) is authoritative: whatever the title-bar height is — WCO env(), the
   // desktop 32px row, or a scaled window — the curtain lands exactly on the
   // rendered boundary, never a pixel off.
-  syncTitlebarHeight = (): void => {
+  const syncTitlebarHeight = (): void => {
     const columns = document.querySelector<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
     if (columns !== null) {
       const top = columns.getBoundingClientRect().top
@@ -509,7 +529,7 @@ export function initMaidAtelier(): MaidSkinController {
     }
     widthRule.style.setProperty('--maid-titlebar-height', '0px')
   }
-  titlebarOverlay = (navigator as Navigator & { windowControlsOverlay?: WindowControlsOverlayFace }).windowControlsOverlay
+  const titlebarOverlay = (navigator as Navigator & { windowControlsOverlay?: WindowControlsOverlayFace }).windowControlsOverlay
   titlebarOverlay?.addEventListener('geometrychange', syncTitlebarHeight)
   syncTitlebarHeight()
 
@@ -537,21 +557,12 @@ export function initMaidAtelier(): MaidSkinController {
       body.toggleAttribute(attribute, active)
     }
     set(
-      PROJECTED_STATE_ATTRIBUTES.activeChat,
-      document.querySelector(ACTIVE_CHAT_SELECTOR) !== null,
-    )
-    set(
       PROJECTED_STATE_ATTRIBUTES.activeConversation,
       document.querySelector(ACTIVE_CONVERSATION_SELECTOR) !== null,
     )
     set(
       PROJECTED_STATE_ATTRIBUTES.workspace,
       document.querySelector(WORKSPACE_SELECTOR) !== null,
-    )
-    set(
-      PROJECTED_STATE_ATTRIBUTES.betterSidebarOpen,
-      document.querySelector(BETTER_SIDEBAR_SELECTOR) !== null
-        && !body.hasAttribute('data-dsh-sidebar-collapsed'),
     )
     set(
       PROJECTED_STATE_ATTRIBUTES.cordisPanelOpen,
@@ -564,16 +575,19 @@ export function initMaidAtelier(): MaidSkinController {
   }
 
   const ensureSidebarObserved = (): void => {
+    if (!resizeObserver) return
     const sidebar = document.querySelector<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
-    if (!resizeObserver || sidebar === observedSidebar) return
-    if (!sidebar) {
+    if (sidebar !== observedSidebar) {
       if (observedSidebar) resizeObserver.unobserve(observedSidebar)
-      observedSidebar = undefined
-      return
+      observedSidebar = sidebar ?? undefined
+      if (sidebar) resizeObserver.observe(sidebar)
     }
-    if (observedSidebar) resizeObserver.unobserve(observedSidebar)
-    observedSidebar = sidebar
-    resizeObserver.observe(sidebar)
+    const chat = document.querySelector<HTMLElement>(CONVERSATION_COLUMN_SELECTOR)
+    if (chat !== observedChatArea) {
+      if (observedChatArea) resizeObserver.unobserve(observedChatArea)
+      observedChatArea = chat ?? undefined
+      if (chat) resizeObserver.observe(chat)
+    }
   }
 
   /* rc.6 can mount its wide search and its outside-click listener during the
@@ -582,7 +596,7 @@ export function initMaidAtelier(): MaidSkinController {
      Re-enter the component through its wide search root after the slide has
      mounted; newer workspace builds already keep the wide field open, so the
      rail-only origin check makes this compatibility path inert there. */
-  recoverRailSearchFocus = (event: MouseEvent): void => {
+  const recoverRailSearchFocus = (event: MouseEvent): void => {
     const target = event.target instanceof Element
       ? event.target.closest<HTMLElement>("button[class*='searchButton']")
       : null
@@ -597,8 +611,8 @@ export function initMaidAtelier(): MaidSkinController {
       const input = document.querySelector<HTMLInputElement>(
         `${SIDEBAR_COLUMN_SELECTOR} input[class*='searchInput']`,
       )
-      const searchRoot = input?.closest<HTMLElement>("[class*='search']")
-      if (input !== null && input !== undefined && searchRoot !== null && searchRoot !== undefined) {
+      const searchRoot = input === null ? null : input.closest<HTMLElement>("[class*='search']")
+      if (input !== null && searchRoot !== null) {
         searchRoot.click()
         input.focus({ preventScroll: true })
         return
@@ -613,9 +627,10 @@ export function initMaidAtelier(): MaidSkinController {
 
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver((entries) => {
-      const entry = entries.at(-1)
-      if (!entry) return
-      applySidebarWidth(entry.contentRect.width)
+      for (const entry of entries) {
+        if (entry.target === observedSidebar) applySidebarWidth(entry.contentRect.width)
+        else if (entry.target === observedChatArea) handleViewportResize()
+      }
     })
   }
 
@@ -664,6 +679,8 @@ export function initMaidAtelier(): MaidSkinController {
   decorateTitlebarBrand(ownedNodes)
   decorateSidebar(ownedNodes, decoratedElements)
   decorateWorkspaceTree(decoratedElements)
+  ensureChatAreaStage(characterStage)
+  ensureChatAreaChrome(topTrim, bottomTrim)
   ensureSidebarObserved()
   const initialSidebar = document.querySelector<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
   if (initialSidebar) applySidebarWidth(initialSidebar.getBoundingClientRect().width)
@@ -671,15 +688,13 @@ export function initMaidAtelier(): MaidSkinController {
   syncSettingsBackdropFrame()
   syncProjectedState()
 
-  const characterStage = createCharacterStage()
-  ownedNodes.add(characterStage)
-  body.prepend(characterStage)
-
   const syncSidebarDecorations = (): void => {
-    syncTitlebarHeight?.()
+    syncTitlebarHeight()
     decorateTitlebarBrand(ownedNodes)
     decorateSidebar(ownedNodes, decoratedElements)
     decorateWorkspaceTree(decoratedElements)
+    ensureChatAreaStage(characterStage)
+    ensureChatAreaChrome(topTrim, bottomTrim)
     ensureSidebarObserved()
     const sidebar = document.querySelector<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
     if (sidebar === null) clearSidebarWidth()
@@ -709,6 +724,7 @@ export function initMaidAtelier(): MaidSkinController {
 
   const processObserverRecords = (records: readonly MutationRecord[]): void => {
     let sidebarStructureChanged = false
+    let chatStructureChanged = false
     let workspaceStateChanged = false
     let backdropChanged = false
     let composerChanged = false
@@ -720,12 +736,11 @@ export function initMaidAtelier(): MaidSkinController {
 
       if (record.type === 'attributes') {
         if (record.attributeName === 'aria-expanded'
-          && target !== undefined
           && target.closest("[data-slot='sidebar.settings']") !== null) {
           settingsStateChanged = true
           projectedStateChanged = true
         } else if ((record.attributeName === 'aria-expanded' || record.attributeName === 'aria-selected')
-          && target !== undefined && target.closest(SIDEBAR_COLUMN_SELECTOR) !== null) {
+          && target.closest(SIDEBAR_COLUMN_SELECTOR) !== null) {
           workspaceStateChanged = true
         } else if (record.attributeName === 'data-ds-dark-theme' && record.target === body) {
           backdropChanged = true
@@ -746,24 +761,35 @@ export function initMaidAtelier(): MaidSkinController {
       const appNodes = [...record.addedNodes, ...record.removedNodes]
         .filter(node => node instanceof Element && !isSkinChrome(node))
       if (appNodes.length > 0 && (appNodes.some(node => nodeTouches(node, sidebarChromeSelector))
-        || (target !== undefined && target.closest(SIDEBAR_COLUMN_SELECTOR) !== null))) {
+        || target.closest(SIDEBAR_COLUMN_SELECTOR) !== null)) {
         sidebarStructureChanged = true
       }
+      if (appNodes.length > 0 && (appNodes.some(node => nodeTouches(node, CONVERSATION_COLUMN_SELECTOR))
+        || target.closest(CONVERSATION_COLUMN_SELECTOR) !== null)) {
+        chatStructureChanged = true
+      }
       if (appNodes.length > 0 && (appNodes.some(node => nodeTouches(node, composerSelector))
-        || (target !== undefined && target.closest(composerSelector) !== null))) {
+        || target.closest(composerSelector) !== null)) {
         composerChanged = true
       }
       if (appNodes.some(node => nodeTouches(node, SETTINGS_MASK_SELECTOR))) {
         settingsStateChanged = true
       }
       if (appNodes.length > 0 && (appNodes.some(node => nodeTouches(node, PROJECTED_STATE_SELECTOR))
-        || target?.matches("header, [data-slot='sidebar.settings']") === true)) {
+        || target.matches("header, [data-slot='sidebar.settings']"))) {
         projectedStateChanged = true
       }
     }
     if (projectedStateChanged) syncProjectedState()
     if (sidebarStructureChanged) syncSidebarDecorations()
-    else if (workspaceStateChanged) decorateWorkspaceTree(decoratedElements)
+    else {
+      if (chatStructureChanged) {
+        ensureChatAreaStage(characterStage)
+        ensureChatAreaChrome(topTrim, bottomTrim)
+        ensureSidebarObserved()
+      }
+      if (workspaceStateChanged) decorateWorkspaceTree(decoratedElements)
+    }
     if (backdropChanged) syncBackdrop()
     if (composerChanged) {
       syncComposerMotion()
@@ -771,7 +797,7 @@ export function initMaidAtelier(): MaidSkinController {
     if (settingsStateChanged) syncSettingsBackdropFrame()
   }
 
-  observer = new MutationObserver((records) => {
+  const observer = new MutationObserver((records) => {
     for (const record of records) observerRecords.push(record)
     if (observerFrame !== 0) return
     observerFrame = requestAnimationFrame(() => {
@@ -798,25 +824,6 @@ export function initMaidAtelier(): MaidSkinController {
     childList: true,
     subtree: true,
   })
-
-  const topTrim = document.createElement('div')
-  topTrim.dataset.skinChrome = 'top-trim'
-  topTrim.dataset.skinOwner = SKIN_OWNER
-  topTrim.setAttribute('aria-hidden', 'true')
-  const landingTrimLayer = document.createElement('div')
-  landingTrimLayer.dataset.skinTrimLayer = 'landing'
-  const workspaceTrimLayer = document.createElement('div')
-  workspaceTrimLayer.dataset.skinTrimLayer = 'workspace'
-  topTrim.append(landingTrimLayer, workspaceTrimLayer)
-  ownedNodes.add(topTrim)
-  body.append(topTrim)
-
-  const bottomTrim = document.createElement('div')
-  bottomTrim.dataset.skinChrome = 'bottom-trim'
-  bottomTrim.dataset.skinOwner = SKIN_OWNER
-  bottomTrim.setAttribute('aria-hidden', 'true')
-  ownedNodes.add(bottomTrim)
-  body.append(bottomTrim)
 
   const favicon = document.createElement('link')
   favicon.rel = 'icon'

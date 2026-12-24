@@ -3,9 +3,10 @@
  * Portals to `document.body` so ancestor stacking contexts cannot trap it.
  * Escape and mask click close; the grid inside decides whether a select commits.
  */
-import { useEffect } from 'react'
+import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useModalLayer } from '@deepseek-ai/dsh-client-ui-primitives'
 import css from './Modal.module.css'
 
 export interface ModalProps {
@@ -13,6 +14,8 @@ export interface ModalProps {
   open: boolean
   /** Dialog heading; also the aria-label. */
   title: string
+  /** Localized label for the close button. */
+  closeLabel: string
   /** Close on mask click and Escape. */
   onClose: () => void
   /** Dialog body. */
@@ -26,15 +29,9 @@ export interface ModalProps {
  * @param props - modal props.
  * @returns the dialog tree or null when closed.
  */
-export function Modal({ open, title, onClose, children, className }: ModalProps) {
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => { document.removeEventListener('keydown', onKeyDown) }
-  }, [open, onClose])
+export function Modal({ open, title, closeLabel, onClose, children, className }: ModalProps) {
+  const dialog = useRef<HTMLDivElement>(null)
+  useModalLayer(dialog, open, onClose)
 
   if (!open) return null
 
@@ -49,10 +46,10 @@ export function Modal({ open, title, onClose, children, className }: ModalProps)
        subtree via `PLUGIN_OWNED_EXCLUDE`; keep the attribute name in sync. */
     <div className={css.root} role="presentation" data-dshw-surface="">
       <div className={css.mask} aria-hidden="true" onClick={onClose} />
-      <div className={[css.dialog, className ?? ''].filter(Boolean).join(' ')} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={dialog} tabIndex={-1} className={[css.dialog, className ?? ''].filter(Boolean).join(' ')} role="dialog" aria-modal="true" aria-label={title}>
         <div className={css.header}>
           <h2 className={css.title}>{title}</h2>
-          <button type="button" className={css.close} aria-label="关闭" onClick={onClose}>✕</button>
+          <button type="button" className={css.close} aria-label={closeLabel} onClick={onClose}>✕</button>
         </div>
         <div className={css.body}>{children}</div>
       </div>

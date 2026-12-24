@@ -1,0 +1,39 @@
+Third-party code and asset notices
+
+The MIT license in package.json applies to the original integration code. Third-party code and assets retain the terms declared by their respective upstream projects.
+
+ASCII Sharks theme
+Source: https://github.com/stackedlol/ascii-sharks
+src/client/ascii-sharks/ adapts the upstream simulation and renderer (math.ts, species.ts, life.ts, world.ts, renderer.ts, engine.ts). Local changes include import specifiers, transparent rendering, per-shark tint and depth, and patrol steering. The upstream TypeScript retains its `@ts-nocheck` marker. Upstream code and artwork are MIT-licensed. The theme registration, backdrop layering, palette wiring, and the static picker thumbnail in src/client/ascii-shark-art.ts are original to this package.
+
+Dream Skin themes and character artwork
+Source: https://github.com/nlqh7/dsh-beautify
+Upstream source: https://github.com/zhu1090093659/dsh-web-ui
+The upstream dsh-beautify README declares CC BY-NC-SA 4.0 for the vendored Dream Skin theme and DSniang character artwork, including DSniang1.png and its derivatives. License: https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Balance whale code and built-in assets
+Source: https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget
+Synchronized upstream release: v0.4.2.
+Upstream code is MIT-licensed. Its asset-terms document excludes artwork and audio from that license. The vendored DSniang images, rua.gif, bubble-money1.gif, bubble-petpet.gif, MP3 files, and WAV files are provided as-is for running the plugin, without a grant of relicensing.
+
+Reaction GIFs
+The files under assets/reactions/ are from the “蓝色大肥鱼” sticker collection by Bilibili creator “赤风RED”, as attributed by the upstream dsh-beautify project. Rights remain with their respective authors. The upstream project distributes them for non-commercial display in this plugin; separate permission is required for other uses.
+
+Reaction playback reference
+The reaction GIF playback mechanism references https://github.com/Aibie07/whale-girl-desktop-pet.
+
+Whale girl companion code and artwork
+Source: https://github.com/vlln/whale-girl
+Integrated source revision: 4b4350478c82d22d506a93567e52ab0ff90c2585 (upstream package 0.2.3).
+Software code is MIT-licensed; the upstream LICENSE is retained at assets/whale-girl/LICENSE. Character artwork is by ZipZipPipe (https://www.pixiv.net/users/18604994). The integration excludes the upstream updater and standalone desktop companion.
+
+Maid Atelier (深海女仆工坊) code and artwork
+Source: https://github.com/Small-tailqwq/dsh-deep-whale, maid-atelier 0.1.9.
+Integrated source revision: 9fd8cb4642316f8a756f8c571637b9084bd2e6d8.
+Software code is MIT-licensed. Character and decorative artwork is CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+Attribution chain: original whale-girl character by 上善 (https://www.pixiv.net/users/62155430); DeepSeek maid redesign by ZipZipPipe (https://www.pixiv.net/users/18604994); this skin and its transformed assets by Small-tailqwq. Artwork copyright remains with the respective authors.
+
+Liquid Glass theme code and styles
+Source: https://github.com/Rainpomelo/dsh-liquid-glass-theme
+Integrated stylesheet revision: b0bd504fb6074e6d202075f8db92ddba4e119cc8.
+Upstream code is MIT-licensed.

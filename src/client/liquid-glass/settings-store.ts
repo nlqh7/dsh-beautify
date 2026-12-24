@@ -1,117 +1,102 @@
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
 
+/** Tunable CSS frosted-glass and backdrop options for liquid glass. */
 export interface LiquidGlassSettings {
   enabled: boolean
+  /** Sidebar and side-rail backdrop blur in pixels (0..40). */
   l1Blur: number
+  /** Surface frost opacity keeping foreground labels legible (0.25..0.92). */
   l1Opacity: number
+  /** Hairline specular border opacity (0..0.4). */
   l1Border: number
-  modalBlur: number
-  l3MaskOpacity: number
-  ior: number
-  bulge: number
-  dispersion: number
-  bevel: number
+  /** Floating composer and raised-card blur in pixels (0..32). */
   lensBlur: number
-  darkening: number
-  rimIntensity: number
-  lightAngle: number
-  vibrancy: number
-  rippleAmp: number
-  dropShadowOpacity: number
-  dropShadowBlur: number
-  dropShadowY: number
+  /** Backdrop tint/dimming strength over the wallpaper (0..0.8). */
+  l3MaskOpacity: number
+  /** Whether the backdrop uses packaged presets or user uploads. */
   background: 'gradient' | 'wallpaper'
+  /** Active wallpaper URL (image URL or `video:<url>|<poster>`). */
   wallpaper: string
+  /** Blur applied directly to the backdrop wallpaper in pixels (0..40). */
   bgBlur: number
-  bgLiquidEnabled: boolean
-  bgLiquidAmp: number
-  bgLiquidScale: number
-  bgLiquidSpeed: number
-  bgLiquidDispersion: number
-  /** 轻量档：只应用 CSS 毛玻璃，不挂载每帧 WebGL shader（低配/集显可用）。 */
-  lite?: boolean
-  /** 极致档：恢复全效果（1x 渲染、60fps、开水波），仅推荐独立显卡。 */
-  ultra?: boolean
-  /** 标准档帧率上限（帧/秒）；ultra 固定 60，lite 不适用。默认 30。 */
-  fpsCap?: number
 }
 
-/** 液态玻璃档位：off(关闭) / lite(轻量·纯毛玻璃) / standard(标准·降级透镜) / ultra(极致·全效果) */
-export type LiquidGlassLevel = 'off' | 'lite' | 'standard' | 'ultra'
+/** Legacy localStorage key retained for one-time migration. */
+export const LIQUID_GLASS_LEVEL_KEY = 'dsh-beautify:liquidGlass'
+/** Current localStorage key for liquid-glass settings. */
+export const LIQUID_GLASS_SETTINGS_KEY = 'dsh.ui-liquid-glass.settings'
+/** Local-storage key for the user's saved liquid-glass preset. */
+export const USER_PRESET_KEY = 'dsh.ui-liquid-glass.user-preset'
 
-export const LIQUID_GLASS_LEVELS: Record<Exclude<LiquidGlassLevel, 'off'>, Partial<LiquidGlassSettings>> = {
-  lite: {
-    enabled: true, lite: true, ultra: false,
-    l1Blur: 8, l1Opacity: 0.6, l1Border: 0.1,
-    modalBlur: 6, l3MaskOpacity: 0.3,
-    lensBlur: 0, rippleAmp: 0, bgLiquidEnabled: false,
-    dispersion: 0.04, bevel: 0.2, vibrancy: 1.05,
-    dropShadowBlur: 8, dropShadowY: 6, dropShadowOpacity: 0.03,
-  },
-  standard: {
-    enabled: true, lite: false, ultra: false,
-    l1Blur: 10, l1Opacity: 0.75, l1Border: 0.12,
-    modalBlur: 8, l3MaskOpacity: 0.35,
-    lensBlur: 4, rippleAmp: 0.2, bgLiquidEnabled: false,
-    dispersion: 0.06, bevel: 0.3, vibrancy: 1.15,
-    dropShadowBlur: 16, dropShadowY: 12, dropShadowOpacity: 0.05,
-  },
-  ultra: {
-    enabled: true, lite: false, ultra: true,
-    l1Blur: 20, l1Opacity: 0.85, l1Border: 0.15,
-    modalBlur: 24, l3MaskOpacity: 0.45,
-    lensBlur: 8, rippleAmp: 0.5, bgLiquidEnabled: true,
-    dispersion: 0.08, bevel: 0.35, vibrancy: 1.25,
-    dropShadowBlur: 48, dropShadowY: 16, dropShadowOpacity: 0.05,
-  },
-}
-
+/** Default liquid-glass settings; disabled until explicitly opted in. */
 export const LIQUID_GLASS_DEFAULTS: LiquidGlassSettings = {
-  enabled: false,  // 默认关闭：全屏 WebGL + 毛玻璃对低配/集显开销过大（曾卡死浏览器）
-  l1Blur: 10,
-  l1Opacity: 0.75,
-  l1Border: 0.12,
-  modalBlur: 8,
-  l3MaskOpacity: 0.35,
-  ior: 1.45,
-  bulge: 0.25,
-  dispersion: 0.06,
-  bevel: 0.3,
-  lensBlur: 4,
-  darkening: 0.04,
-  rimIntensity: 0.55,
-  lightAngle: 45,
-  vibrancy: 1.15,
-  rippleAmp: 0.2,
-  dropShadowOpacity: 0.05,
-  dropShadowBlur: 16,
-  dropShadowY: 12,
-  background: 'wallpaper',
-  wallpaper: "",
+  enabled: false,
+  l1Blur: 18,
+  l1Opacity: 0.72,
+  l1Border: 0.16,
+  lensBlur: 14,
+  l3MaskOpacity: 0.46,
+  background: 'gradient',
+  wallpaper: '',
   bgBlur: 0,
-  bgLiquidEnabled: false,   // 默认关闭背景噪声水波（每帧最贵的 shader 部分，卡顿主因之一）
-  bgLiquidAmp: 0.2,
-  bgLiquidScale: 0.3,
-  bgLiquidSpeed: 0.06,
-  bgLiquidDispersion: 0.02,
-  fpsCap: 30,
 }
 
-export const USER_PRESET_KEY = 'dsh.ui-liquid-glass.user_preset'
+const NUMBER_RANGES = {
+  l1Blur: [0, 40],
+  l1Opacity: [0.25, 0.92],
+  l1Border: [0, 0.4],
+  lensBlur: [0, 32],
+  l3MaskOpacity: [0, 0.8],
+  bgBlur: [0, 40],
+} as const satisfies Record<string, readonly [number, number]>
 
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+/**
+ * Validates known fields from an untrusted persistence payload.
+ * @param value Parsed JSON from localStorage.
+ * @returns Validated partial settings; unknown and legacy fields are dropped.
+ */
+export function readLiquidGlassSettings(value: unknown): Partial<LiquidGlassSettings> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {}
+  const record = value as Record<string, unknown>
+  const patch: Partial<LiquidGlassSettings> = {}
+  for (const [key, [min, max]] of Object.entries(NUMBER_RANGES) as [keyof typeof NUMBER_RANGES, readonly [number, number]][]) {
+    const field = record[key]
+    if (typeof field === 'number' && Number.isFinite(field)) {
+      patch[key] = clampNumber(field, min, max)
+    }
+  }
+  if (typeof record.enabled === 'boolean') patch.enabled = record.enabled
+  if (record.background === 'gradient' || record.background === 'wallpaper') patch.background = record.background
+  if (typeof record.wallpaper === 'string') patch.wallpaper = record.wallpaper
+  return patch
+}
+
+/** Reactive settings state with its last accepted synchronization revision. */
 export interface LiquidGlassRowState extends LiquidGlassSettings {
   revision: number
 }
 
+/** Settings payload synchronized into the store. */
 export interface LiquidGlassSettingsPayload extends LiquidGlassSettings {}
 
 type LiquidGlassRowActions = {
   sync: (draft: LiquidGlassRowState, next: LiquidGlassSettingsPayload, revision: number) => void
 }
 
-export function createLiquidGlassRowStore(): EngineStoreHandle<LiquidGlassRowState, LiquidGlassRowActions> {
+/**
+ * Creates the reactive store backing the liquid-glass settings card.
+ * @param initial Initial settings snapshot, defaulting to factory values.
+ * @returns Store handle with monotonic revision synchronization.
+ */
+export function createLiquidGlassRowStore(
+  initial: LiquidGlassSettings = LIQUID_GLASS_DEFAULTS,
+): EngineStoreHandle<LiquidGlassRowState, LiquidGlassRowActions> {
   return defineStore({
-    init: () => ({ ...LIQUID_GLASS_DEFAULTS, revision: -1 }),
+    init: () => ({ ...initial, revision: -1 }),
     actions: {
       sync: (draft, next, revision) => {
         if (revision <= draft.revision) return

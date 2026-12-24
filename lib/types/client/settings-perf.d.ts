@@ -10,8 +10,8 @@
  * `aria-modal`, the mask sibling), not hashed CSS-module class names.
  */
 /**
- * Install the settings-surface performance overrides. Idempotent; returns a
- * dispose function that removes the marker and the injected sheet.
+ * Install the settings-surface performance overrides. Idempotent.
+ * @returns Cleanup function that removes the marker and injected sheet.
  */
 export declare function initSettingsPerf(): () => void;
 //# sourceMappingURL=settings-perf.d.ts.map

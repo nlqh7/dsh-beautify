@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/dsh-beautify/src/client/ui/README.md
+/ui-reusable-primitives:
+  en: 2ada1a7d7562113c
+  zh: 434d7a064beca6cd
+/ui-reusable-primitives/component-catalog-ai-contract:
+  en: 49da33ef09e28fbd
+  zh: 433112299796425c
+/ui-reusable-primitives/rules-for-ai:
+  en: 7775183bdd496c74
+  zh: 79626fefe4ab4f97

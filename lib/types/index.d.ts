@@ -1,15 +1,3 @@
-/**
- * Host registration for the Dream Skin theme layer: no-op for appearance
- * (browser localStorage), plus the vendored Wallpaper Engine bridge (inventory
- * enumeration + HTTP media routes) and the vendored DeepSeek balance whale
- * widget (pet + balance) when the webserver is composed.
- *
- * Every sub-feature is fault-isolated: a missing optional service or a failed
- * mount degrades to a warning instead of taking the whole plugin (and the dsh
- * boot) down. The per-feature status is exposed over
- * `GET /dsh-beautify/status.json` so the settings surface can show a visible
- * notice instead of leaving the user guessing why a feature is missing.
- */
 import type { Context } from '@deepseek-ai/cordis';
 export declare const name = "dsh-beautify";
 /**
@@ -23,6 +11,28 @@ export declare const inject: string[];
 export interface BeautifyFeatureStatus {
     ok: boolean;
     reason?: string;
+    /** Feature is intentionally not mounted because an upstream plugin owns it. */
+    delegatedTo?: string;
+}
+/** Cross-plugin collision, as reported to the settings surface and copied by the user. */
+export interface BeautifyConflict {
+    feature: string;
+    label: string;
+    package: string;
+    version?: string;
+    state: 'running' | 'installed';
+    scope?: 'installation' | 'profile';
+    standDown: 'host' | 'client';
+}
+/** Neighbouring plugin that runs alongside this one; reported, never replaced. */
+export interface BeautifyCoexist {
+    id: string;
+    label: string;
+    package: string;
+    version?: string;
+    state: 'running' | 'installed';
+    scope?: 'installation' | 'profile';
+    note?: string;
 }
 /**
  * Mount the wallpaper-engine bridge and the balance whale widget; appearance
