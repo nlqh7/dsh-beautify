@@ -6,7 +6,7 @@
 
 **ASCII Sharks** 动态默认海洋 · 纯 CSS **液态玻璃** · **30** 套内置主题 · **3 × 10 态**光标包 · **鲸鱼娘**与**余额小鲸鱼** · Wallpaper Engine 桥接
 
-[![Version](https://img.shields.io/badge/version-0.6.1-2563eb?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.6.2-2563eb?style=flat-square)](CHANGELOG.md)
 [![DSH](https://img.shields.io/badge/dsh-%E2%89%A50.2.1--rc.3-0f172a?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Themes](https://img.shields.io/badge/themes-30_%E5%A5%97%E9%A2%84%E8%AE%BE-0ea5e9?style=flat-square)](#30-套内置主题与深海女仆工坊)
 [![Cursors](https://img.shields.io/badge/cursors-3%C3%9710_%E6%80%81-6366f1?style=flat-square)](#三套-10-态内置光标)
@@ -143,10 +143,10 @@
 2. 进入 **设置 → 外观** 即可切换主题、开启 **液态玻璃**、选择光标风格、配置 **Wallpaper Engine** 或切换鲸鱼伙伴。
 
 > **兼容性与谱系说明**
-> - 当前版本 **`0.6.1`**（tag：**`v0.6.1-dsh0.2.1`**）面向 **DSH `>=0.2.1-rc.3`**（`dsh.manifestVersion: 1`）。
+> - 当前版本 **`0.6.2`**（tag：**`v0.6.2-dsh0.2.1`**）面向 **DSH `>=0.2.1-rc.3`**（`dsh.manifestVersion: 1`）。
 > - 更早的 `0.5.4` / `alpha.2` 使用 `-alpha2` 后缀 tag（更早的 `rc.8` 谱系 `v0.4.0`–`v0.7.0` 详见 [CHANGELOG](CHANGELOG.md)）。
 > - 全部清单、补丁与构建产物**均无 UTF-8 BOM**，且**无 `prepare` 构建脚本**（不会触发 `allowBuilds` 阻断）。
-> - 注：`package.json` 沿用本仓库既有写法保留 `"workspace:^"`；若通过外部独立 `git+` 安装时遇到 `workspace:` 解析报错，请携带 `pnpm.log` 提 Issue。
+> - 已移除全部 `workspace:` 协议依赖并改用标准 semver `peerDependencies`，便于外部 `git+` 与 npm 安装。
 
 ---
 

@@ -6,7 +6,7 @@
 
 Animated **ASCII Sharks** default ocean · Pure-CSS **Liquid Glass** · **30** built-in themes · **3 × 10-state** cursor packs · **Whale-Girl** & **Balance Whale** · Wallpaper Engine bridge
 
-[![Version](https://img.shields.io/badge/version-0.6.1-2563eb?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.6.2-2563eb?style=flat-square)](CHANGELOG.md)
 [![DSH](https://img.shields.io/badge/dsh-%E2%89%A50.2.1--rc.3-0f172a?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Themes](https://img.shields.io/badge/themes-30_presets-0ea5e9?style=flat-square)](#30-built-in-themes--maid-atelier)
 [![Cursors](https://img.shields.io/badge/cursors-3%C3%9710_states-6366f1?style=flat-square)](#three-10-state-cursor-packs)
@@ -143,10 +143,10 @@ Toggle between the **Balance Whale** (`v0.4.2` integration with Aliyun balance b
 2. Open **Settings → Appearance** to switch themes, toggle **Liquid Glass**, choose cursor styles, configure **Wallpaper Engine**, or swap companions.
 
 > **Compatibility & lineage**
-> - Current release **`0.6.1`** (tag **`v0.6.1-dsh0.2.1`**) targets **DSH `>=0.2.1-rc.3`** (`dsh.manifestVersion: 1`).
+> - Current release **`0.6.2`** (tag **`v0.6.2-dsh0.2.1`**) targets **DSH `>=0.2.1-rc.3`** (`dsh.manifestVersion: 1`).
 > - Earlier `0.5.4` / `alpha.2` releases remain tagged with `-alpha2` (legacy `rc.8` tags `v0.4.0`–`v0.7.0` predate the contract migration — see [CHANGELOG](CHANGELOG.md)).
 > - All manifests, patches, and built bundles ship **without UTF-8 BOM** and with **no `prepare` script** (no `allowBuilds` prompt).
-> - Note: `package.json` still uses `"workspace:^"` matching the repo's DSH monorepo packaging convention; if an external `git+` installer fails while resolving `workspace:`, please open an issue with your `pnpm.log`.
+> - Uses real semver `peerDependencies` (no `workspace:` protocol strings) for smooth standalone `git+` and npm installation.
 
 ---
 

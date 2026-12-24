@@ -11,6 +11,13 @@
 
 ## alpha.2 谱系
 
+### 0.6.2
+
+**外部安装兼容性修复**（独立 tag：`v0.6.2-dsh0.2.1`）
+
+- 移除 `package.json` 中全部 `workspace:^` 协议依赖（参考社区 `dsh-pet` 等 npm 插件写法），改为真实 semver `peerDependencies`（`@deepseek-ai/cordis >=4.0.0`、`@deepseek-ai/schemastery >=3.0.0`、`@deepseek-ai/dsh-client-* >=0.2.0-rc.1`），避免外部 `git+` 或 npm 独立安装时卡在 `workspace:` 协议解析。
+- 精简无消费用途的 `devDependencies`，`npm pack` 与清单校验干净通过。
+
 ### 0.6.1
 
 **液态玻璃阅读体验优化**（独立 tag：`v0.6.1-dsh0.2.1`）
