@@ -1,123 +1,168 @@
----
-description: "Dream Skin appearance themes, wallpapers, cursors, and optional wallpaper-engine and balance-whale integrations for the dsh web client."
-kind: "package-bundle"
----
+<div align="center">
 
 # @nlqh/dsh-beautify
 
-English | [中文](README.zh.md)
+**An all-in-one visual & companion plugin for DeepSeek Harness.**
 
-## Summary
+Animated **ASCII Sharks** default ocean · Pure-CSS **Liquid Glass** · **30** built-in themes · **3 × 10-state** cursor packs · **Whale-Girl** & **Balance Whale** · Wallpaper Engine bridge
 
-This community package adds Dream Skin appearance presets, localized appearance settings, wallpaper and glass controls, high-DPI custom cursors, and settings-performance adjustments to the dsh web and Electron desktop clients. Its host side optionally serves Wallpaper Engine media, the balance-whale widget, and the whale-girl companion.
+[![Version](https://img.shields.io/badge/version-0.6.0-2563eb?style=flat-square)](CHANGELOG.md)
+[![DSH](https://img.shields.io/badge/dsh-%E2%89%A50.2.1--rc.3-0f172a?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
+[![Themes](https://img.shields.io/badge/themes-30_presets-0ea5e9?style=flat-square)](#30-built-in-themes--maid-atelier)
+[![Cursors](https://img.shields.io/badge/cursors-3%C3%9710_states-6366f1?style=flat-square)](#three-10-state-cursor-packs)
+[![License](https://img.shields.io/badge/license-MIT_%2F_CC--BY--NC--SA--4.0-64748b?style=flat-square)](#credits--license)
 
-<a id="preview"></a>
-## Preview
+**English** · [简体中文](README.zh.md) · [Preview](#-live-preview) · [Liquid Glass](#-pure-css-liquid-glass) · [Cursors](#-three-10-state-cursor-packs) · [Install](#-install) · [Changelog](CHANGELOG.md)
 
-![Whale-girl companion and classic arrow-badge whale cursor in the desktop client](docs/screenshots/14-whale-girl-desktop.png)
+</div>
 
-![Dream Skin with three interactive subagent whale companions](docs/screenshots/01-three-babies.png)
+---
 
-![A Dream Skin chat with the whale companion](docs/screenshots/11-maid-chat-light.png)
+## Live Preview
 
-![Pure-CSS liquid glass in light mode over the default puddle-reflection backdrop](docs/screenshots/15-liquid-glass-light.png)
+**ASCII Sharks** is the default theme — live ASCII sharks, schools, and wakes swim across a subtle cell grid right behind translucent sidebars and the glass composer, adapting cleanly to both light and dark modes.
 
-![Pure-CSS liquid glass in dark mode adapting automatically to the host theme](docs/screenshots/16-liquid-glass-dark.png)
+<table>
+  <tr>
+    <th align="center" width="50%">Light Mode (Default)</th>
+    <th align="center" width="50%">Dark Mode</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/01-ascii-sharks-light.gif" alt="ASCII Sharks default theme animated in light mode" width="100%" /></td>
+    <td><img src="docs/screenshots/02-ascii-sharks-dark.gif" alt="ASCII Sharks default theme animated in dark mode" width="100%" /></td>
+  </tr>
+</table>
 
-![Appearance settings with the expanded liquid-glass controls and built-in wallpaper library](docs/screenshots/17-appearance-liquid-glass.png)
+- Extends continuously behind both sidebars (and the Windows caption corner) with translucent glass tints and soft shadows.
+- Leaves host layout and typography intact (`backgroundOnly`), and pauses automatically under `prefers-reduced-motion`.
+- Previously saved `Mist Ocean` selections seamlessly migrate to **ASCII Sharks**.
 
-![Appearance settings with the four-way cursor selector (Whale, Classic Whale, Outline, Custom)](docs/screenshots/18-appearance-cursors.png)
+<table>
+  <tr>
+    <th align="center" width="50%">Appearance Settings · Light</th>
+    <th align="center" width="50%">Appearance Settings · Dark</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/03-appearance-sharks-light.png" alt="Appearance settings showing ASCII Sharks as default theme in light mode" width="100%" /></td>
+    <td><img src="docs/screenshots/04-appearance-sharks-dark.png" alt="Appearance settings showing ASCII Sharks in dark mode" width="100%" /></td>
+  </tr>
+</table>
 
-![Shaped 10-state Whale cursor pack in light and dark modes](docs/screenshots/19-cursor-whale-states.png)
+---
 
-![Outline (Obsidian Slate) 9 default-on vector cursor gestures in light and dark modes](docs/screenshots/20-cursor-minimal-states.png)
+## Pure-CSS Liquid Glass
 
-## Table of Contents
+Lives right inside **Settings → Appearance**, directly under the Light / Dark / System switch. Pure CSS scoped to `html[data-dsh-liquid-glass]` — **no WebGL shaders, no animation loops, no document-wide `MutationObserver`**.
 
-- [Preview](#preview)
-- [Use this package](#use-this-package)
-- [Understand the implementation](#understand-the-implementation)
-- [Further Exploration](#further-exploration)
-- [Model Experience](#model-experience)
-- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
-- [Dev Note](#dev-note)
+<table>
+  <tr>
+    <th align="center" width="50%">Liquid Glass · Light</th>
+    <th align="center" width="50%">Liquid Glass · Dark</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/15-liquid-glass-light.png" alt="Pure-CSS liquid glass in light mode" width="100%" /></td>
+    <td><img src="docs/screenshots/16-liquid-glass-dark.png" alt="Pure-CSS liquid glass in dark mode" width="100%" /></td>
+  </tr>
+</table>
 
------
+<p align="center">
+  <img src="docs/screenshots/17-appearance-liquid-glass.png" alt="Expanded liquid-glass controls and built-in wallpaper library in Appearance" width="88%" />
+</p>
 
-<a id="use-this-package"></a>
-## Use this package
+- Auto-adapts between light and dark via `body[data-ds-dark-theme]`; switching Light / Dark / System keeps Liquid Glass active.
+- Ships with the built-in `builtin-6` puddle-reflection backdrop plus sliders for sidebar blur, composer blur, surface opacity, hairline border, and scrim.
+- Keeps modal masks unblurred, falls back to opaque surfaces under `prefers-reduced-transparency: reduce`, and cleanly restores your prior theme on **Restore default**.
 
-Install through DSH Hub (`@nlqh/dsh-beautify`) or mount it in a profile targeting DSH `>=0.2.1-rc.3` (see [CHANGELOG](CHANGELOG.md) for the earlier `0.5.4` / `alpha.2` tag lineage). Users choose its features from the Appearance section in Settings. Appearance preferences persist in browser localStorage.
+---
 
-### Mounting
+## 30 Built-in Themes & Maid Atelier
 
-```yaml
-- insert:
-    - id: dsh-beautify
-      name: '@nlqh/dsh-beautify'
-```
+Browse **30 presets** (including `ASCII Sharks`, `DeepSeek-鲸鱼娘`, `云鲸纸面 · 女仆装`, `深海女仆工坊`, `Morning Mist`, `Wukong`, `Firefly`, `Reze`, `Forest`, `Claude EVA`, and more) or build your own custom colors and wallpaper.
 
-The client requires theme, slot, workspace, session, and locale services. The optional host integration requires `webServer` and `credentials` and exposes feature health at `GET /dsh-beautify/status.json`.
+<table>
+  <tr>
+    <th align="center" width="50%">Theme Picker (30 Presets)</th>
+    <th align="center" width="50%">Maid Atelier Chat View</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/05-theme-picker.png" alt="Theme picker grid showing 30 built-in presets" width="100%" /></td>
+    <td><img src="docs/screenshots/11-maid-chat-light.png" alt="Maid Atelier chat view with whale companion" width="100%" /></td>
+  </tr>
+</table>
 
------
+---
 
-<a id="understand-the-implementation"></a>
-## Understand the implementation
+## Three 10-State Cursor Packs
 
-<details>
-<summary>Implementation internals — click to expand</summary>
+Switch freely between **four styles** right in Appearance, with selectable preview text, adjustable size (`32–64 px`), follower vs. native CSS renderer switching, and per-state toggles (`drag` is opt-in across all skins).
 
-The client applies skin tokens directly to the document, registers a localized settings section, and keeps appearance state in browser localStorage. Built-in light, dark, and system modes continue through the theme service. Skin controllers own their DOM writes and restore them on disposal.
+<p align="center">
+  <img src="docs/screenshots/18-appearance-cursors.png" alt="Four-way cursor selector in Appearance settings" width="88%" />
+</p>
 
-Appearance shows the selected theme beside its preview. ASCII Sharks draws separately tinted sharks, fish, and wakes over a faint cell grid, with a neutral gray center fading to white edges in light mode. The system's reduced-motion preference freezes the ocean. The empty conversation uses a translucent composer that softens the motion behind it.
+| Style | Design | Format | States |
+| :--- | :--- | :--- | :---: |
+| **Whale** *(default)* | Windows-style distinct silhouettes paired with the chibi whale | `128×128` WebP + `48px` PNG fallback | 10 |
+| **Classic Whale** | Archived unified cobalt arrow + whale badge set | `128×128` WebP + `48px` PNG fallback | 10 |
+| **Outline** | Obsidian Slate vector cursor pack | Inline crisp SVG | 10 |
+| **Custom** | Upload your own artwork per state | User images | 10 |
 
-ASCII Sharks extends the ocean behind both sidebars, with translucent tints, softened fish silhouettes, and subtle edge shadows in light and dark modes. On Windows, one continuous glass surface covers the caption corner and left sidebar. Previously saved Mist Ocean selections use this same theme. Switching to another preset removes its shell styling.
+<table>
+  <tr>
+    <th align="center" width="50%">Whale · 10 Shaped States (Light & Dark)</th>
+    <th align="center" width="50%">Outline · 9 Default-On Gestures (Light & Dark)</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/19-cursor-whale-states.png" alt="Shaped 10-state Whale cursor pack in light and dark modes" width="100%" /></td>
+    <td><img src="docs/screenshots/20-cursor-minimal-states.png" alt="Obsidian Slate outline cursor gestures in light and dark modes" width="100%" /></td>
+  </tr>
+</table>
 
-The liquid-glass layer sits inside Appearance directly below the light/dark mode switch and uses pure CSS scoped to `html[data-dsh-liquid-glass]`, with no WebGL shaders, animation loops, or document-wide MutationObservers. It adapts automatically between light and dark host themes via `body[data-ds-dark-theme]`, defaults to the built-in `builtin-6` puddle-reflection wallpaper with adjustable blur, opacity, border, and scrim controls, leaves modal masks unblurred, and falls back to opaque surfaces under `prefers-reduced-transparency: reduce`. Switching light, dark, or system mode preserves liquid glass, and Restore default turns it off and restores the previous theme.
+Hover detection maps `default`, `link`, `text`, `busy`, `not-allowed`, `precision`, `background`, `pen`, `help`, and opt-in `drag` across interactive controls (`summary`, ARIA menus/tabs/radios/switches, `[data-cursor="text"]`, disabled elements, and canvases). Petting either companion restores the native hand cursor.
 
-The host registers Wallpaper Engine media routes, the balance-whale v0.4.2 widget, and a pinned `vlln/whale-girl` integration independently. The whale-girl integration serves only its companion client and assets; it excludes the upstream updater and desktop companion. A local compatibility script switches between classic and whale-girl artwork without duplicate mounts, retains reactions and subagent companions, and replays current subagent identities to a late-loaded widget. Whale-girl artwork and hit areas share one transformed interaction surface: left-click pats it, dragging moves it, and right-click opens the action menu. While whale-girl is selected, classic subagent companions and their audio stay hidden and disabled. A failure in an optional feature is recorded in the status endpoint without disabling appearance features. Host route registrations are disposed with the plugin fiber.
+---
 
-Four cursor styles are available in Appearance: Whale (default shaped Windows-style 10-state set), Classic Whale (archived unified arrow-badge 10-state set), Outline (Obsidian Slate 10-state vector SVG set), and Custom uploads. Hover detection maps interactive controls including `busy`, `background`, `help`, `pen`, `summary`, ARIA menu/tab/radio/switch roles, and `[data-cursor="text"]`, with `drag` opt-in across all skins. All styles expose the renderer and per-state controls, and the settings preview includes selectable text for checking the handoff. Whale and Classic Whale ship 128×128 WebP high-DPI sources under `/dsh-beautify/assets/` with 48px PNG fallbacks, and follower transforms snap to the device-pixel grid. Petting either companion restores the native hand cursor.
+## Whale-Girl Companion & Balance Whale
 
-</details>
+Toggle between the **Balance Whale** (`v0.4.2` integration with Aliyun balance bubble support) and the pinned **`vlln/whale-girl`** companion without duplicate mounts.
 
------
+<p align="center">
+  <img src="docs/screenshots/14-whale-girl-desktop.png" alt="Whale-girl companion and classic arrow-badge whale cursor in the desktop client" width="88%" />
+</p>
 
-<a id="further-exploration"></a>
-## Further Exploration
+- **Whale-girl interaction**: left-click to pat, drag to move, right-click for the action menu; artwork and hit target share one transform surface.
+- **Fault-isolated host routes**: optional **Wallpaper Engine** bridge, **Balance Whale**, and **Whale-Girl** register independently and report health at `GET /dsh-beautify/status.json`.
+- **Excludes upstream updater & desktop pet**: serves only the embedded companion client and assets.
 
-- [Reusable UI primitives](src/client/ui/README.md) — component and token rules for appearance controls.
-- [CHANGELOG](CHANGELOG.md) — release history and DSH compatibility notes.
-- [NOTICE](NOTICE) — third-party code and artwork attribution.
+---
 
------
+## Install
 
-<a id="model-experience"></a>
-## Model Experience
+1. Open **DSH Hub** in DeepSeek Harness and search **`@nlqh/dsh-beautify`**, then install.
+2. Open **Settings → Appearance** to switch themes, toggle **Liquid Glass**, choose cursor styles, configure **Wallpaper Engine**, or swap companions.
 
-None, as this package is a browser and host UI plugin that registers nothing model-facing.
+> **Compatibility & lineage**
+> - Current release **`0.6.0`** (tag **`v0.6.0-dsh0.2.1`**) targets **DSH `>=0.2.1-rc.3`** (`dsh.manifestVersion: 1`).
+> - Earlier `0.5.4` / `alpha.2` releases remain tagged with `-alpha2` (legacy `rc.8` tags `v0.4.0`–`v0.7.0` predate the contract migration — see [CHANGELOG](CHANGELOG.md)).
+> - All manifests, patches, and built bundles ship **without UTF-8 BOM** and with **no `prepare` script** (no `allowBuilds` prompt).
+> - Note: `package.json` still uses `"workspace:^"` matching the repo's DSH monorepo packaging convention; if an external `git+` installer fails while resolving `workspace:`, please open an issue with your `pnpm.log`.
 
-#### KV Cache effect
+---
 
-None; this package neither assembles nor sends a provider request.
+## Credits & License
 
-## Known Limitations and Deferred Work
+Integration code is licensed under **[MIT](LICENSE)**; third-party themes, character artwork, reaction GIFs, and audio retain their upstream licenses — see **[NOTICE](NOTICE)** for the full chain.
 
-<a id="known-limitations-and-deferred-work"></a>
+| Component | Upstream | License |
+| :--- | :--- | :--- |
+| ASCII Sharks ocean simulation | [stackedlol/ascii-sharks](https://github.com/stackedlol/ascii-sharks) | MIT |
+| Liquid Glass baseline styles | [Rainpomelo/dsh-liquid-glass-theme](https://github.com/Rainpomelo/dsh-liquid-glass-theme) | MIT |
+| Balance Whale widget (`v0.4.2`) | [MeteorNOX/DeepSeek-Balance-Whale-Widget](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) | MIT (assets excluded) |
+| Whale-Girl companion (`0.2.3`) | [vlln/whale-girl](https://github.com/vlln/whale-girl) · Art by ZipZipPipe | MIT (code) |
+| Maid Atelier (`深海女仆工坊`) | [Small-tailqwq/dsh-deep-whale](https://github.com/Small-tailqwq/dsh-deep-whale) · 上善 / ZipZipPipe | MIT (code) / CC BY-NC-SA 4.0 (art) |
+| Dream Skin & DSniang artwork | [zhu1090093659/dsh-web-ui](https://github.com/zhu1090093659/dsh-web-ui) | CC BY-NC-SA 4.0 |
+| Reaction GIFs & playback ref | Bilibili「赤风RED」· [Aibie07/whale-girl-desktop-pet](https://github.com/Aibie07/whale-girl-desktop-pet) | Non-commercial display |
 
-- Appearance preferences are local to each browser and are not synchronized across browsers or devices.
-- The package targets the web and Electron desktop clients; it does not provide a terminal or native mobile appearance layer.
-- Wallpaper Engine media and balance information depend on their optional host services and external configuration.
-- The 128×128 WebP cursor sets for Whale and Classic Whale are composited from bundled artwork sources; native CSS cursor rendering remains subject to the browser's 128×128 bitmap cap.
-
-<a id="dev-note"></a>
-### Dev Note
-
-<details>
-<summary>Working context for maintainers — click to expand</summary>
-
-This Dev Note is non-authoritative working context: notes for maintainers and open questions. Shipped behavior lives in the sections above and the package code.
-
-- Third-party artwork attribution and license notices are preserved in `NOTICE` and the source asset modules.
-
-</details>
+<div align="center">
+<sub>Built & maintained by <a href="https://github.com/nlqh7">@nlqh7</a> for the DeepSeek Harness community · <a href="CHANGELOG.md">Changelog</a> · <a href="NOTICE">NOTICE</a> · <a href="LICENSE">MIT License</a></sub>
+</div>
